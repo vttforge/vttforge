@@ -44,7 +44,7 @@ interface DocumentTemplate {
   types?: string[];
   templates?: Record<string, Record<string, unknown>>;
   htmlFields?: string[];
-  filePathFields?: string[];
+  filePathFields?: string[] | Record<string, string[]>;
   gmOnlyFields?: string[];
   [type: string]: unknown;
 }
@@ -98,6 +98,35 @@ function fieldFor(
   }
   notes.push(`${path}: null in the template; it is an ObjectField. Pick the real field.`);
   return 'new f.ObjectField()';
+}
+
+/** The paths `fieldFor` turns into an `HTMLField`, relative to `system`. */
+function inferredHtmlPaths(data: Record<string, unknown>, prefix = ''): string[] {
+  const out: string[] = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (prefix === '' && key === 'templates') continue;
+    const path = `${prefix}${key}`;
+    if (typeof value === 'string' && RICH_TEXT_KEYS.test(key)) out.push(path);
+    else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      out.push(...inferredHtmlPaths(value as Record<string, unknown>, `${path}.`));
+    }
+  }
+  return out;
+}
+
+/** Whether a dotted path resolves to a key in the data. */
+function hasPath(data: Record<string, unknown>, path: string): boolean {
+  let current: unknown = data;
+  for (const part of path.split('.')) {
+    if (current === null || typeof current !== 'object' || !(part in current)) return false;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return true;
+}
+
+/** Paths in a template.json list are relative to `system`; a stray prefix is dropped. */
+function bare(path: string): string {
+  return path.startsWith('system.') ? path.slice('system.'.length) : path;
 }
 
 function safeKey(key: string): string {
@@ -203,10 +232,28 @@ export function planDataModels(
           : `${importLine}\n/** The \`${type}\` ${document}, as template.json declared it. */\nexport class ${className} extends foundry.abstract.TypeDataModel {\n  static defineSchema() {\n${schemaFn.replace(/^/gm, '  ')}\n  }\n\n  prepareDerivedData() {\n    // Derived values go here. Nothing here writes to the database.\n  }\n}\n`;
       files.push({ path: `${docDir}/${type}-data.${ext}`, source: classSource });
       const meta: Record<string, unknown> = {};
-      const html = (doc.htmlFields ?? []).filter(
-        (k) => k in own || listed.some((t) => k in (templates[t] ?? {})),
-      );
+      const fragments = listed.filter((t) => t in templates).map((t) => templates[t] ?? {});
+      const declares = (path: string) => [own, ...fragments].some((data) => hasPath(data, path));
+      const declared = (doc.htmlFields ?? []).map(bare).filter(declares);
+      const inferred = [own, ...fragments].flatMap((data) => inferredHtmlPaths(data));
+      const html = [...new Set([...declared, ...inferred])];
       if (html.length) meta.htmlFields = html;
+      if (Array.isArray(doc.filePathFields)) {
+        const paths = doc.filePathFields.map(bare).filter(declares);
+        if (paths.length) {
+          meta.filePathFields = Object.fromEntries(paths.map((p) => [p, ['IMAGE']]));
+          notes.push(
+            `${document}.${type}: template.json lists filePathFields without file categories. The manifest wants a category list per path, and this wrote ["IMAGE"] for each. Change it where the field holds audio, video or text.`,
+          );
+        }
+      } else if (doc.filePathFields && typeof doc.filePathFields === 'object') {
+        const entries = Object.entries(doc.filePathFields).filter(([p]) => declares(bare(p)));
+        if (entries.length) {
+          meta.filePathFields = Object.fromEntries(entries.map(([p, c]) => [bare(p), c]));
+        }
+      }
+      const gmOnly = (doc.gmOnlyFields ?? []).map(bare).filter(declares);
+      if (gmOnly.length) meta.gmOnlyFields = gmOnly;
       documentTypes[document][type] = meta;
       modelNames.push(`${type}: ${className}`);
       registrations.push(

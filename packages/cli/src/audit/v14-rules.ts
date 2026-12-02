@@ -10,6 +10,7 @@
  *   VTTF-AUDIT-017 (MEDIUM): the jQuery `renderChatMessage` hook, removed in v15
  *   VTTF-AUDIT-018 (LOW)   : an Application v1 base class, removed in v16
  *   VTTF-AUDIT-019 (MEDIUM): a bare v13 global alias (`renderTemplate`, `ActorSheet`, ...), removed in v15
+ *   VTTF-AUDIT-023 (LOW)   : a call on the legacy `Dialog` class (`new Dialog(`, `Dialog.confirm(`), removed in v16
  *
  * Regex heuristics like the rest of the source rules, for the same reason:
  * the patterns are short and a TypeScript AST would not make them more
@@ -182,7 +183,7 @@ function rule014(filePath: string, content: string): RuleResult[] {
       filePath,
       line: _internal.lineOf(content, pattern),
       message:
-        'Assigning an array to `CONFIG.statusEffects` empties the collection first, which drops the conditions other packages added before this code ran. v14 deprecates the assignment.',
+        'Assigning an array to `CONFIG.statusEffects` replaces the whole palette, including the core conditions and the entries other packages added before this code ran. v14 deprecates the assignment.',
       remediation:
         'Add and remove by id: `CONFIG.statusEffects["my-id"] = { id: "my-id", name, img }` and `delete CONFIG.statusEffects.dead`. `registerSystem` and `registerModule` do this for the `statusEffects` option.',
     },
@@ -324,6 +325,36 @@ function rule019(filePath: string, content: string): RuleResult[] {
   ];
 }
 
+/**
+ * VTTF-AUDIT-023 (LOW): a call on the legacy `Dialog` class.
+ *
+ * Rule 018 catches `class X extends Dialog`. This one catches the callers:
+ * `new Dialog(...)` and the static `Dialog.confirm`, `Dialog.prompt` and
+ * `Dialog.wait`. `DialogV2` is a different name, so `\\b` after the word is
+ * enough to leave it alone. A file that defines or imports its own `Dialog`
+ * is not talking about the Foundry class.
+ */
+function rule023(filePath: string, content: string): RuleResult[] {
+  const code = maskComments(content, { strings: true });
+  if (definesName(code, 'Dialog')) return [];
+  const pattern =
+    /(?<![\w$.])(?:new\s+(?:foundry\.appv1\.api\.)?Dialog\s*\(|(?:foundry\.appv1\.api\.)?Dialog\s*\.\s*(?:confirm|prompt|wait)\s*\()/;
+  if (!pattern.test(code)) return [];
+  return [
+    {
+      ruleId: 'VTTF-AUDIT-023',
+      title: 'A call on the legacy Dialog class',
+      severity: 'LOW',
+      filePath,
+      line: _internal.lineOf(content, pattern),
+      message:
+        'This code opens a dialog with the Application v1 `Dialog` class, deprecated since v13 and removed in v16. It still works on v14.',
+      remediation:
+        'Use `foundry.applications.api.DialogV2`: `DialogV2.confirm({ window, content })`, `DialogV2.prompt({ ... })`, `DialogV2.wait({ ... })`, or `new DialogV2({ buttons })` for a custom one.',
+    },
+  ];
+}
+
 export async function runV14Rules(cwd: string): Promise<RuleResult[]> {
   const results: RuleResult[] = [];
   for await (const file of _internal.walkSourceFiles(cwd)) {
@@ -347,6 +378,7 @@ export async function runV14Rules(cwd: string): Promise<RuleResult[]> {
       ...rule017(file, content),
       ...rule018(file, content),
       ...rule019(file, content),
+      ...rule023(file, content),
     );
   }
   return results;
