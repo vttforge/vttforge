@@ -51,7 +51,9 @@ The tokens are also published as data, `@vttforge/styles/tokens.json`, for anyth
 
 Foundry marks its theme with `theme-light` or `theme-dark` on the body and on each
 themed application. With `foundry`, the nearest mark above the element wins, so a dark
-application in a light body is dark. With no mark the result is Forge dark.
+application in a light body is dark. With no mark the result is Forge dark. Set the
+attribute on the application's element or inside it. A mark further down does not change
+it.
 
 ## Cascade layers
 

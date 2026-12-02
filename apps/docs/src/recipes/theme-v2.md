@@ -26,8 +26,8 @@ Foundry has no background variable you can use as a colour. `--background` is a
 translucent dark colour in the dark theme and a parchment image in the light
 theme. Other names you may have seen, such as `--color-bg-primary`,
 `--color-bg-secondary`, `--color-bg-option`, `--color-border-light-primary`,
-`--color-text-hyperlink` and `--font-primary`, are empty on v14. A declaration
-that reads one falls back or becomes invalid.
+`--color-text-hyperlink` and `--font-primary`, are empty on an ApplicationV2
+window in v14. A declaration that reads one falls back or becomes invalid.
 
 ## Follow the theme with `@vttforge/styles`
 
@@ -44,7 +44,8 @@ theme and from the Forge dark palette otherwise.
 
 Foundry marks its theme with `theme-light` or `theme-dark` on the body and on
 each themed application. The nearest mark above the element wins, so a dark
-application inside a light body renders dark. With no mark, as on a preview
+application inside a light body renders dark. A mark below the element with the
+attribute changes nothing, so do not set the attribute on `body`. With no mark, as on a preview
 page, the result is Forge dark.
 
 ## Use a cascade layer
