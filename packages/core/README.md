@@ -24,7 +24,7 @@ bun add @vttforge/core
 | `PackageConfig` | `game.settings.register/get/set` with the package id filled in and unregistered reads caught |
 | `createMigrationRunner` | The `schemaVersion` setting, the `isNewerVersion` compare and the sequential `await` every system grows |
 | `moduleSubType` | The `<module id>.<type>` prefix Foundry files a module's sub-types under |
-| `registerSocket` | The `game.socket` channel, the manifest flag it needs, the sender id the server vouched for, and requests only a Gamemaster's client can answer |
+| `registerSocket` | The `game.socket` channel, the manifest flag it needs, the sender id the server vouched for, requests only a Gamemaster's client can answer, and the check that a payload has the shape you declared |
 | `moduleApi` / `requireModuleApi` | Reading another package's api, and saying which of not installed, switched off or publishing nothing it was |
 | `subTypeDocuments` / `convertSubTypes` | Counting what a module's sub-types hold, and converting them back so uninstalling it strands nothing |
 | `inject` | Your own UI inside an application you do not own, replaced on each re-render rather than stacked |

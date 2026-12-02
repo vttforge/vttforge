@@ -188,6 +188,9 @@ const { converted, failed } = await convertSubTypes({
 });
 ```
 
+For items, both calls cover the sidebar, the items actors carry and the items
+on unlinked tokens. Neither looks in compendiums.
+
 Put it behind a settings button or a macro, and run it as a Gamemaster: these
 are world documents.
 

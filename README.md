@@ -124,11 +124,21 @@ Where Foundry already does something well, such as `editImage` on `DocumentSheet
 A module reaches for all of the above and four more things a system never needs:
 
 ```ts
-import { inject, moduleApi, registerSocket } from '@vttforge/core';
+import { fields, inject, moduleApi, registerSocket } from '@vttforge/core';
 
 // The channel, the manifest flag it needs, and the sender the server vouched
-// for rather than the one the payload claims.
-const socket = registerSocket({ id: 'my-module', kind: 'module', requests: { createNote } });
+// for rather than the one the payload claims. A payload that does not match
+// `input` never reaches `run`, and `input` types it.
+const socket = registerSocket({
+  id: 'my-module',
+  kind: 'module',
+  requests: {
+    createNote: {
+      input: () => ({ name: new (fields().StringField)({ required: true, blank: false }) }),
+      run: ({ name }, { user }) => createNote(name, user),
+    },
+  },
+});
 await socket.askGm('createNote', { name });   // a player cannot write world documents
 
 // Replaced on each re-render instead of stacking one button per render.
