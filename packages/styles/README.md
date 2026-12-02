@@ -38,6 +38,21 @@ Opt-in theme:
 
 The tokens are also published as data, `@vttforge/styles/tokens.json`, for anything that is not CSS.
 
+## Themes
+
+`data-theme` on the sheet root, or on any element inside the sheet, picks the palette:
+
+| Value | Result |
+|---|---|
+| none, or `dark` | Forge dark. This is the default. |
+| `light` | Forge light. |
+| `auto` | Forge light or dark by the operating system's setting. It does not follow Foundry's setting. `auto` comes from `@vttforge/styles/themes/forge.css`, which the default import includes. |
+| `foundry` | Follows Foundry's theme. Text, muted text and the body and mono fonts come from Foundry's variables. Every other token comes from Forge light under Foundry's light theme and from Forge dark otherwise. |
+
+Foundry marks its theme with `theme-light` or `theme-dark` on the body and on each
+themed application. With `foundry`, the nearest mark above the element wins, so a dark
+application in a light body is dark. With no mark the result is Forge dark.
+
 ## Cascade layers
 
 Foundry has already put this file in a layer by the time you see it. A system's stylesheet goes in `@layer system` and a module's in `@layer modules`. The manifest's `styles` entry takes an optional `layer`, and leaving it out lets the server fill one in:
