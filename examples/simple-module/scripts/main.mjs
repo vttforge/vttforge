@@ -7,6 +7,7 @@
  */
 import {
   convertSubTypes,
+  fields,
   inject,
   PackageConfig,
   registerModule,
@@ -154,16 +155,25 @@ try {
 
         requests: {
           // Runs on the Gamemaster's client with the Gamemaster's rights,
-          // whoever asked. Any player may add a note here, so nothing is
-          // refused, but the handler picks the fields: a payload passed
-          // straight to `create` would let a player write anything.
-          createNote: async ({ name, body }, context) => {
-            const item = await CONFIG.Item.documentClass.create({
-              name,
-              type: NOTE_TYPE,
-              system: { body: `${body} (asked for by ${context.user?.name ?? 'nobody'})` },
-            });
-            return item.id;
+          // whoever asked. Any player may add a note, so nobody is refused, but
+          // `input` settles what a request can carry: a payload that does not
+          // match never gets here, and keys it does not name are dropped.
+          createNote: {
+            input: () => {
+              const f = fields();
+              return {
+                name: new f.StringField({ required: true, blank: false }),
+                body: new f.StringField({ required: true, initial: '' }),
+              };
+            },
+            run: async ({ name, body }, context) => {
+              const item = await CONFIG.Item.documentClass.create({
+                name,
+                type: NOTE_TYPE,
+                system: { body: `${body} (asked for by ${context.user?.name ?? 'nobody'})` },
+              });
+              return item.id;
+            },
           },
         },
       });

@@ -162,6 +162,47 @@ test('a player gets a world item written by asking the Gamemaster', async () => 
   expect(item.body).toBe(`body (asked for by ${PLAYER_NAME})`);
 });
 
+test('a request that does not match its schema never reaches the Gamemaster', async () => {
+  const before = await gm.evaluate(() => game.items.size);
+  // Down the same road a modified client would use: the query itself.
+  const answers = await player.evaluate(async (id) => {
+    const active = game.users.activeGM;
+    const send = (payload) =>
+      active.query(`${id}.createNote`, payload).then(
+        () => 'accepted',
+        (error) => String(error.message),
+      );
+    return {
+      number: await send({ name: 5 }),
+      blank: await send({ name: '' }),
+      spaces: await send({ name: '   ' }),
+      operator: await send({ name: 'ok', body: _del }),
+      missing: await send({ body: 'no name' }),
+      text: await send('name'),
+      path: await send({ name: 'ok', 'body.x': 'y' }),
+    };
+  }, MODULE_ID);
+  for (const answer of Object.values(answers)) expect(answer).toContain('VTTF-0018');
+  expect(answers.number).toContain('name');
+  expect(await gm.evaluate(() => game.items.size)).toBe(before);
+
+  // Left out, `body` takes its initial. An undeclared key goes nowhere.
+  const id = await player.evaluate(
+    (moduleId) =>
+      game.users.activeGM.query(`${moduleId}.createNote`, { name: 'Plain', type: 'gear' }),
+    MODULE_ID,
+  );
+  const item = await gm.evaluate((itemId) => {
+    const found = game.items.get(itemId);
+    return { name: found?.name, type: found?.type, body: found?.system?.body };
+  }, id);
+  expect(item).toEqual({
+    name: 'Plain',
+    type: `${MODULE_ID}.note`,
+    body: `(asked for by ${PLAYER_NAME})`,
+  });
+});
+
 test('a player cannot write that item themselves', async () => {
   // The reason askGm exists. Foundry refuses the write, which is what a
   // module would otherwise discover from a bug report.

@@ -287,6 +287,7 @@ export {
   requireModuleApi,
 } from './module-api.js';
 export { PackageConfig } from './package-config.js';
+export type { PayloadSchema } from './payload.js';
 export {
   type CheckboxPromptField,
   type NumberPromptField,
@@ -330,8 +331,10 @@ export {
   type PackageSocket,
   registerSocket,
   type SocketContext,
+  type SocketHandlerObject,
   type SocketMessageHandler,
   type SocketMessageRun,
+  type SocketPayload,
   type SocketRegistration,
   type SocketRequestHandler,
   type SocketRequestRun,

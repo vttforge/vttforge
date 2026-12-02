@@ -4,7 +4,7 @@
 one-way messages, and questions for the Gamemaster's client.
 
 ```js
-import { registerSocket } from '@vttforge/core';
+import { fields, registerSocket } from '@vttforge/core';
 
 const socket = registerSocket({
   id: 'my-module',
@@ -16,14 +16,26 @@ const socket = registerSocket({
   },
 
   requests: {
-    // Runs on the Gamemaster's client, whoever asked. Check who that was.
-    useItem: async ({ actorId, itemId }, { user }) => {
-      const actor = game.actors.get(actorId);
-      if (!user || !actor?.testUserPermission(user, 'OWNER')) return null;
-      const item = actor.items.get(itemId);
-      const left = Math.max(0, item.system.quantity - 1);
-      await item.update({ 'system.quantity': left });
-      return left;
+    // Runs on the Gamemaster's client, whoever asked. Check what they sent,
+    // then who they are.
+    useItem: {
+      input: () => {
+        const f = fields();
+        return {
+          actorId: new f.StringField({ required: true, blank: false }),
+          itemId: new f.StringField({ required: true, blank: false }),
+          count: new f.NumberField({ required: true, nullable: false, integer: true, min: 1, initial: 1 }),
+        };
+      },
+      run: async ({ actorId, itemId, count }, { user }) => {
+        const actor = game.actors.get(actorId);
+        if (!user || !actor?.testUserPermission(user, 'OWNER')) return null;
+        const item = actor.items.get(itemId);
+        if (!item) return null;
+        const left = Math.max(0, item.system.quantity - count);
+        await item.update({ 'system.quantity': left });
+        return left;
+      },
     },
   },
 });
@@ -60,8 +72,43 @@ Gamemaster's client, where nothing stops it. So the handler is the check:
   cannot claim to be someone else.
 - Ask whether that user may do this: `document.testUserPermission(user, 'OWNER')`,
   or a rule of your game the Gamemaster's client can verify.
+- Declare what the payload looks like with `input`, below.
 - Write fields you name yourself. Passing a payload straight into `update()` or
   `createEmbeddedDocuments()` lets the player choose what gets written.
+
+## The payload's shape
+
+`input` is a schema, written with the same `fields()` as a data model. The
+payload is checked before `run` sees it, and TypeScript types `run`'s first
+argument from it.
+
+Nothing is converted to fit. A form turns `"5"` into `5` and clamps a number to
+its range. A payload comes from another client, so one that does not match is
+refused:
+
+| The payload has | What happens |
+| --- | --- |
+| A value of the wrong type, out of range, or not among `choices` | Refused |
+| A key missing | The field's initial value is used: your `initial`, or the field's own, such as `''` for a string. Refused when the field does not allow that value, as with `blank: false` or a number with `nullable: false` |
+| A string with spaces around it | Trimmed. Only spaces counts as blank |
+| A key the schema does not name | Dropped |
+| A key such as `"hp.value"`, `"-=hp"` or `"==hp"`, or an operator such as `_del` | Refused. Foundry would act on it |
+
+A uuid has a dot in it, so it cannot be a key. Send a list of entries, each with
+its `uuid`.
+
+A refused request rejects the sender's `askGm` with
+[VTTF-0018](../errors/VTTF-0018), which names the field. A refused message is
+dropped, with a warning in the receiving client's console.
+
+An `HTMLField` checks that the value is a string. It does not clean the HTML.
+Foundry does that when a document is saved, so put the value in a document, not
+straight into the page.
+
+`input` is optional, and works on `messages` too. Without it the payload is
+whatever the sender sent, and a type you write on it is a guess. It checks the
+shape and nothing else: whether this user may do this to that actor is still
+yours to ask.
 
 ## Who may send what
 
