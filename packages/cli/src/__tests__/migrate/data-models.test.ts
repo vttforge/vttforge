@@ -4,9 +4,10 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { runAudit } from '../../audit/index.js';
 import { runMigrateCommand } from '../../commands/migrate.js';
 import { planDataModels } from '../../migrate/data-models.js';
 
@@ -75,12 +76,73 @@ describe('planDataModels', () => {
   it('carries htmlFields into documentTypes and writes the registration', () => {
     const plan = planDataModels(TEMPLATE);
     expect(plan.documentTypes).toEqual({
-      Actor: { character: { htmlFields: ['biography'] }, npc: {} },
+      Actor: {
+        character: { htmlFields: ['biography'] },
+        npc: { htmlFields: ['biography', 'description'] },
+      },
       Item: { weapon: {} },
     });
     expect(plan.registration).toContain(
       'Object.assign(CONFIG.Actor.dataModels, { character: CharacterData, npc: NpcData })',
     );
+  });
+
+  it('carries filePathFields and gmOnlyFields, and adds every inferred HTMLField path', () => {
+    const plan = planDataModels({
+      Actor: {
+        types: ['hero'],
+        htmlFields: ['system.bio'],
+        filePathFields: ['portrait'],
+        gmOnlyFields: ['secret', 'vault.code'],
+        templates: { shared: { details: { notes: '' } } },
+        hero: {
+          templates: ['shared'],
+          bio: '',
+          description: '',
+          portrait: '',
+          secret: '',
+          journal: { details: '' },
+          // Filled at runtime, so the template cannot show that `code` exists.
+          vault: null,
+        },
+      },
+    });
+    expect(plan.documentTypes.Actor?.hero).toEqual({
+      htmlFields: ['bio', 'description', 'journal.details', 'details.notes'],
+      filePathFields: { portrait: ['IMAGE'] },
+      gmOnlyFields: ['secret', 'vault.code'],
+    });
+    expect(
+      plan.notes.some((n) => n.includes('Actor.hero: template.json lists filePathFields')),
+    ).toBe(true);
+  });
+
+  it('never makes list elements an HTMLField, which no declared path covers', () => {
+    const plan = planDataModels({ Actor: { types: ['hero'], hero: { notes: ['<p>x</p>'] } } });
+    const source = plan.files.map((file) => file.source).join('');
+    expect(source).toContain('new f.ArrayField(new f.StringField(');
+    expect(source).not.toContain('HTMLField');
+  });
+
+  it('writes a project that passes audit rule 004', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'vttf-dm-audit-'));
+    try {
+      const plan = planDataModels(TEMPLATE);
+      await writeFile(
+        join(dir, 'system.json'),
+        JSON.stringify({ id: 's', type: 'system', documentTypes: plan.documentTypes }),
+        'utf8',
+      );
+      for (const file of plan.files) {
+        const target = join(dir, file.path);
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, file.source, 'utf8');
+      }
+      const report = await runAudit({ cwd: dir });
+      expect(report.findings.filter((f) => f.ruleId === 'VTTF-AUDIT-004')).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('notes what it guessed: empty arrays, null values, a missing template, and the file to delete', () => {

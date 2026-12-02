@@ -45,6 +45,8 @@ describe('runSourceRules', () => {
       expect(results[0]?.ruleId).toBe('VTTF-AUDIT-005');
       expect(results[0]?.severity).toBe('MEDIUM');
       expect(results[0]?.line).toBe(1);
+      expect(results[0]?.message).toContain('`initial` phase');
+      expect(results[0]?.message).toContain('`final` phase');
     });
 
     it('does not flag when prepareBaseData is defined', async () => {
@@ -117,6 +119,20 @@ class BData extends TypeDataModel {}`,
       );
       const results = await runSourceRules(cwd);
       expect(results.some((r) => r.ruleId === 'VTTF-AUDIT-006')).toBe(true);
+    });
+
+    it('tells the reader to pass options through and return super.migrateData', async () => {
+      await writeFile(
+        join(cwd, 'data.ts'),
+        `class CharacterData extends foundry.abstract.TypeDataModel {
+  prepareBaseData() {}
+  _addDataFieldMigrations() { return []; }
+}`,
+        'utf8',
+      );
+      const six = (await runSourceRules(cwd)).find((r) => r.ruleId === 'VTTF-AUDIT-006');
+      expect(six?.remediation).toContain('static migrateData(source, options)');
+      expect(six?.remediation).toContain('return super.migrateData(source, options)');
     });
 
     it('does not flag files that have _addDataFieldMigrations but no TypeDataModel', async () => {
@@ -206,6 +222,34 @@ CONFIG.Item.dataModels.gear = GearData;`,
       expect(four.map((f) => f.message)).toEqual([expect.stringContaining('`bio`')]);
     });
 
+    it('reports a system. prefix in template.json as HIGH', async () => {
+      // The server copies the block into documentTypes and prefixes it there.
+      await writeFile(
+        join(cwd, 'system.json'),
+        JSON.stringify({ id: 'my-system', version: '1.0.0' }),
+        'utf8',
+      );
+      await writeFile(
+        join(cwd, 'template.json'),
+        JSON.stringify({ Actor: { types: ['npc'], htmlFields: ['system.biography'], npc: {} } }),
+        'utf8',
+      );
+      await writeFile(
+        join(cwd, 'data.ts'),
+        `class NpcData extends TypeDataModel {
+  static defineSchema() {
+    return { biography: new fields.HTMLField() };
+  }
+}
+CONFIG.Actor.dataModels.npc = NpcData;`,
+        'utf8',
+      );
+      const four = (await runSourceRules(cwd)).filter((r) => r.ruleId === 'VTTF-AUDIT-004');
+      expect(four).toHaveLength(1);
+      expect(four[0]?.severity).toBe('HIGH');
+      expect(four[0]?.message).toContain('template.json Actor.htmlFields');
+    });
+
     it('flags HTMLField that is missing from manifest documentTypes', async () => {
       await writeFile(
         join(cwd, 'system.json'),
@@ -250,7 +294,7 @@ CONFIG.Item.dataModels.gear = GearData;`,
       expect(results.filter((r) => r.ruleId === 'VTTF-AUDIT-004')).toHaveLength(0);
     });
 
-    it('accepts dot-paths in the manifest (uses last segment)', async () => {
+    it('flags a `system.`-prefixed htmlFields path as HIGH: the server prefixes it again', async () => {
       await writeFile(
         join(cwd, 'system.json'),
         JSON.stringify({
@@ -265,7 +309,77 @@ CONFIG.Item.dataModels.gear = GearData;`,
         `static defineSchema() { return { biography: new f.HTMLField() }; }`,
         'utf8',
       );
-      expect(await runSourceRules(cwd)).toEqual([]);
+      const four = (await runSourceRules(cwd)).filter((r) => r.ruleId === 'VTTF-AUDIT-004');
+      expect(four).toHaveLength(1);
+      expect(four[0]?.severity).toBe('HIGH');
+      expect(four[0]?.message).toContain('unsanitized');
+      expect(four[0]?.remediation).toContain('`biography`');
+      expect(four[0]?.remediation).not.toContain('(or `system.');
+    });
+
+    it('flags a prefixed filePathFields key the same way', async () => {
+      await writeFile(
+        join(cwd, 'system.json'),
+        JSON.stringify({
+          id: 'my-system',
+          version: '1.0.0',
+          documentTypes: {
+            Actor: { character: { filePathFields: { 'system.portrait': ['IMAGE'] } } },
+          },
+        }),
+        'utf8',
+      );
+      await writeFile(
+        join(cwd, 'data.ts'),
+        `static defineSchema() { return { portrait: new f.FilePathField({ categories: ['IMAGE'] }) }; }`,
+        'utf8',
+      );
+      const four = (await runSourceRules(cwd)).filter((r) => r.ruleId === 'VTTF-AUDIT-004');
+      expect(four).toHaveLength(1);
+      expect(four[0]?.severity).toBe('HIGH');
+      expect(four[0]?.title).toContain('FilePathField');
+      expect(four[0]?.remediation).toContain('filePathFields');
+    });
+
+    it('flags the prefixed path per subtype when the class is registered', async () => {
+      await writeFile(
+        join(cwd, 'system.json'),
+        JSON.stringify({
+          id: 'my-system',
+          version: '1.0.0',
+          documentTypes: { Actor: { npc: { htmlFields: ['system.biography'] } } },
+        }),
+        'utf8',
+      );
+      await writeFile(join(cwd, 'main.ts'), `CONFIG.Actor.dataModels.npc = NpcData;`, 'utf8');
+      await writeFile(
+        join(cwd, 'npc-data.ts'),
+        `class NpcData extends BaseTypeDataModel() {
+  static defineSchema() { return { biography: new f.HTMLField() }; }
+}`,
+        'utf8',
+      );
+      const four = (await runSourceRules(cwd)).filter((r) => r.ruleId === 'VTTF-AUDIT-004');
+      expect(four).toHaveLength(1);
+      expect(four[0]?.severity).toBe('HIGH');
+      expect(four[0]?.message).toContain('Actor.npc');
+    });
+
+    it('never recommends the prefixed form when a path is missing', async () => {
+      await writeFile(
+        join(cwd, 'system.json'),
+        JSON.stringify({ id: 'my-system', version: '1.0.0', documentTypes: {} }),
+        'utf8',
+      );
+      await writeFile(
+        join(cwd, 'data.ts'),
+        `static defineSchema() { return { biography: new f.HTMLField() }; }`,
+        'utf8',
+      );
+      const four = (await runSourceRules(cwd)).filter((r) => r.ruleId === 'VTTF-AUDIT-004');
+      expect(four).toHaveLength(1);
+      expect(four[0]?.severity).toBe('MEDIUM');
+      expect(four[0]?.remediation).not.toContain('system.biography');
     });
 
     it('flags an undeclared field when class IS registered to a subtype', async () => {

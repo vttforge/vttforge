@@ -8,7 +8,7 @@
  *                         + cross-check with manifest where needed)
  *   - template-rules.ts → VTTF-AUDIT-008 (the Handlebars, cross-checked
  *                         against which base each sheet is built on)
- *   - v14-rules.ts      → VTTF-AUDIT-011 to 019 (v13 code that v14 broke
+ *   - v14-rules.ts      → VTTF-AUDIT-011 to 019 and 023 (v13 code that v14 broke
  *                         or deprecated)
  *   - release-rules.ts  → VTTF-AUDIT-020 (a release workflow that ships the
  *                         checkout of a project that builds to dist/)
