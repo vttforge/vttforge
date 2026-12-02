@@ -17,7 +17,7 @@
  *   to write themselves
  */
 import { expect, test } from '@playwright/test';
-import { baseUrl } from '../scripts/foundry.mjs';
+import { joinAs } from '../scripts/join.mjs';
 
 const MODULE_ID = 'vttforge-example-module';
 const PLAYER_NAME = 'Tester';
@@ -35,12 +35,7 @@ async function join(browser, name) {
     if (message.type() === 'error') consoleErrors.push(`${name}: ${message.text()}`);
   });
   page.on('pageerror', (error) => consoleErrors.push(`${name}: ${String(error)}`));
-  await page.goto(`${baseUrl()}/join`);
-  await page.waitForSelector('form[name=join] input[name=username]');
-  await page.fill('form[name=join] input[name=username]', name);
-  await page.click('form[name=join] button[name=join]');
-  await page.waitForURL('**/game');
-  await page.waitForFunction(() => globalThis.game?.ready === true, null, { timeout: 90_000 });
+  await joinAs(page, name);
   return page;
 }
 

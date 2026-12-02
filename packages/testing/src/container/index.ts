@@ -501,12 +501,19 @@ export async function startFoundryContainer(
 
   // 1. Answer the licence agreement. Until this is done every route redirects
   //    to /license. The caller accepted it above; this records that answer.
-  await fetch(`${baseUrl}/license`, {
+  //    Foundry refuses the form unless the request names its own origin, as a
+  //    browser does.
+  const signed = await fetch(`${baseUrl}/license`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: baseUrl },
     body: new URLSearchParams({ agree: 'on', accept: '' }),
     redirect: 'manual',
   });
+  if (signed.status >= 400) {
+    throw new Error(
+      `Foundry refused the licence answer with HTTP ${signed.status}: ${await signed.text()}`,
+    );
+  }
   await waitFor(
     'the licence answer to register',
     async () => !(await stage()).endsWith('/license'),

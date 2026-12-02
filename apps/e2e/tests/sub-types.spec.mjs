@@ -11,7 +11,7 @@
  * its type: the same id, the same flags, the same embedded documents.
  */
 import { expect, test } from '@playwright/test';
-import { baseUrl } from '../scripts/foundry.mjs';
+import { joinAs } from '../scripts/join.mjs';
 
 const MODULE_ID = 'vttforge-example-module';
 const NOTE_TYPE = `${MODULE_ID}.note`;
@@ -28,21 +28,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function joinWithModule(page) {
-  const join = async () => {
-    await page.goto(`${baseUrl()}/join`);
-    await page.waitForSelector('form[name=join] input[name=username]');
-    await page.fill('form[name=join] input[name=username]', 'Gamemaster');
-    await page.click('form[name=join] button[name=join]');
-    await page.waitForURL('**/game');
-    await page.waitForFunction(() => globalThis.game?.ready === true, null, { timeout: 90_000 });
-  };
-  await join();
+  await joinAs(page, 'Gamemaster');
   if (await page.evaluate((id) => game.modules.get(id)?.active === true, MODULE_ID)) return;
   await page.evaluate(async (id) => {
     const configuration = game.settings.get('core', 'moduleConfiguration');
     await game.settings.set('core', 'moduleConfiguration', { ...configuration, [id]: true });
   }, MODULE_ID);
-  await join();
+  await joinAs(page, 'Gamemaster');
 }
 
 test('a type change without the replacement operator is refused, and takes the rest with it', async ({
