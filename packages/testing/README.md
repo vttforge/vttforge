@@ -83,7 +83,7 @@ a world. These cases fail in the mock too:
   to `createMockConfig()` starts with no ids taken.
 - `game.settings.set` throws for a setting that was never registered. It
   rejects a `world` setting when the user is not a GM. It runs the setting's
-  `onChange` only when the value changed: `onChange(value, options)` for a
+  `onChange` on the first write and then only when the value changed: `onChange(value, options)` for a
   client setting and `onChange(value, options, userId)` for a world setting.
   The default user is a GM.
 

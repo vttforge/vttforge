@@ -140,7 +140,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     const world = worlds?.[worldCollection[kind] ?? ''];
     // Foundry reads `_id` only with `keepId`. Without it a new id is made.
     const wanted = entries.map((entry) =>
-      operation.keepId ? ((entry._id ?? entry.id) as string | undefined) : undefined,
+      operation.keepId ? (entry._id as string | undefined) : undefined,
     );
     const seen = new Set<string>();
     for (const id of wanted) {

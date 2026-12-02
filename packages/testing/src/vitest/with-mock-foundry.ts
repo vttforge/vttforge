@@ -109,7 +109,7 @@ export interface MockFoundry {
 
 export interface MockFoundryOptions {
   /** The current user. Defaults to a GM, since most module code checks. */
-  user?: { id?: string; isGM?: boolean; name?: string };
+  user?: { id?: string; isGM?: boolean; name?: string; role?: number };
   /**
    * The modules installed in this world.
    *
@@ -408,6 +408,8 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
   const menus: RecordedMenu[] = [];
   const keybindings: RecordedKeybinding[] = [];
   const values = new Map<string, unknown>();
+  /** The settings written at least once. A default is not stored. */
+  const stored = new Set<string>();
   // The registry Foundry keeps, keyed `namespace.key`. It is the only way to
   // reach a setting belonging to a package the code under test did not write,
   // so anything that enumerates, reports on or copies a world reads this.
@@ -629,9 +631,13 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
           );
         }
         const before = values.get(id);
-        // Foundry compares with the stored copy, so an object read, changed and
-        // written back counts as changed.
-        const changed = (typeof value === 'object' && before === value) || !isEqual(before, value);
+        // Foundry compares with the stored copy. The first write has none, and
+        // an object read, changed and written back differs from it.
+        const changed =
+          !stored.has(id) ||
+          (typeof value === 'object' && before === value) ||
+          !isEqual(before, value);
+        stored.add(id);
         values.set(id, value);
         // Foundry runs `onChange` only when the value changed. A client setting
         // gets the value and the options, a world setting the user id as well.

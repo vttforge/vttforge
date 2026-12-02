@@ -108,6 +108,7 @@ describe('creating documents', () => {
 
   it('keeps the _id when asked to, and makes a new one otherwise', async () => {
     const Item = classOf(createMockConfig(), 'Item');
+    expect((await Item.create({ id: 'zzz' } as never, { keepId: true })).id).not.toBe('zzz');
     const kept = await Item.create({ _id: 'abc', name: 'A' }, { keepId: true });
     const fresh = await Item.create({ _id: 'def', name: 'B' });
     expect(kept.id).toBe('abc');
@@ -429,18 +430,22 @@ describe('settings, the rest of what Foundry does', () => {
         runs += 1;
       },
     });
+    // The first write stores the setting, even when it repeats the default.
     await game.settings.set('my-module', 'mode', 'a');
-    await game.settings.set('my-module', 'mode', 'b');
-    await game.settings.set('my-module', 'mode', 'b');
     expect(runs).toBe(1);
-    await game.settings.set('my-module', 'mode', { x: [1] });
-    await game.settings.set('my-module', 'mode', { x: [1] });
+    await game.settings.set('my-module', 'mode', 'a');
+    expect(runs).toBe(1);
+    await game.settings.set('my-module', 'mode', 'b');
+    await game.settings.set('my-module', 'mode', 'b');
     expect(runs).toBe(2);
+    await game.settings.set('my-module', 'mode', { x: [1] });
+    await game.settings.set('my-module', 'mode', { x: [1] });
+    expect(runs).toBe(3);
     // Read, changed in place and written back: the same object, a new value.
     const stored = game.settings.get('my-module', 'mode') as { x: number[] };
     stored.x.push(2);
     await game.settings.set('my-module', 'mode', stored);
-    expect(runs).toBe(3);
+    expect(runs).toBe(4);
   });
 
   it('passes the value, the options and, for a world setting, the user id', async () => {
