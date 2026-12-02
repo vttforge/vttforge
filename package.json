@@ -4,7 +4,7 @@
   "private": true,
   "description": "A modern SDK and CLI for building FoundryVTT v14+ systems and modules.",
   "type": "module",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "bun": ">=1.4.4"
   },
