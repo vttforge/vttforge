@@ -16,13 +16,13 @@
       "ignore": ["src/__tests__/fixtures/**"]
     },
     "examples/simple-system": {
-      "entry": ["scripts/main.mjs"],
-      "project": ["scripts/**/*.mjs"],
+      "entry": ["scripts/main.mjs", "tests/*.test.mjs"],
+      "project": ["scripts/**/*.mjs", "tests/**/*.mjs"],
       "ignoreDependencies": ["@vttforge/styles"]
     },
     "examples/simple-module": {
-      "entry": ["scripts/main.mjs"],
-      "project": ["scripts/**/*.mjs"]
+      "entry": ["scripts/main.mjs", "tests/*.test.mjs"],
+      "project": ["scripts/**/*.mjs", "tests/**/*.mjs"]
     },
     "apps/web": {
       "entry": ["index.html"],

@@ -57,6 +57,7 @@
         "@vttforge/core": "workspace:*",
       },
       "devDependencies": {
+        "@vttforge/testing": "workspace:*",
         "@vttforge/vite-plugin": "workspace:*",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -70,6 +71,7 @@
         "@vttforge/styles": "workspace:*",
       },
       "devDependencies": {
+        "@vttforge/testing": "workspace:*",
         "@vttforge/vite-plugin": "workspace:*",
         "typescript": "catalog:",
         "vite": "catalog:",

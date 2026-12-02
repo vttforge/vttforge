@@ -8,13 +8,14 @@
     "build": "vite build",
     "dev": "vite build --watch",
     "typecheck": "bun check --no-script",
-    "test": "echo 'simple-system has no tests yet'"
+    "test": "bun test"
   },
   "dependencies": {
     "@vttforge/core": "workspace:*",
     "@vttforge/styles": "workspace:*"
   },
   "devDependencies": {
+    "@vttforge/testing": "workspace:*",
     "@vttforge/vite-plugin": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:"
