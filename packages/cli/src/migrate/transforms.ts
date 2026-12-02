@@ -642,7 +642,7 @@ export const statusEffectsAssignment: Transform = (source) => {
     const start = match.index ?? 0;
     if (code[start] === MASK) continue;
     const valueStart = start + match[0].length;
-    const end = scanStatementEnd(source, valueStart);
+    const end = scanStatementEnd(code, valueStart);
     if (end === -1) continue;
     const value = source.slice(valueStart, end).trim();
     const after = `for (const effect of ${value}) CONFIG.statusEffects[effect.id] = effect;`;
@@ -653,7 +653,7 @@ export const statusEffectsAssignment: Transform = (source) => {
         'The old assignment replaced the whole palette. This loop adds entries and keeps the core conditions. If the array left a core condition out on purpose, delete it by id: `delete CONFIG.statusEffects.<id>`. Entries use `name` and `img`; rename any `label` and `icon`.',
     });
     output += source.slice(cursor, start) + after;
-    cursor = end + 1;
+    cursor = source[end] === ';' ? end + 1 : end;
     changes.push({
       line: lineAt(source, start),
       before: source.slice(start, cursor).trim(),
@@ -665,23 +665,45 @@ export const statusEffectsAssignment: Transform = (source) => {
   return { output, changes, notes };
 };
 
-/** Index of the `;` that ends a statement starting at `from`, brackets balanced. */
-function scanStatementEnd(source: string, from: number): number {
+/** What the end of a line can hold when the expression goes on, and the start of the next. */
+const GOES_ON_AFTER = /(?:[=*/%&|^<?:,.([{]|=>|(?<!\+)\+|(?<!-)-)$/;
+const GOES_ON_WITH = /^(?:[.?:*/%,([`&|^<>=]|!=|\+(?!\+)|-(?!-)|(?:in|instanceof|as|satisfies)\b)/;
+
+/**
+ * Index where the expression at `from` ends: its `;`, the `}` of the block
+ * around it, or the last character before the line break that ends it in code
+ * without semicolons. -1 when it is not a statement. `code` has its comments masked.
+ */
+function scanStatementEnd(code: string, from: number): number {
   let depth = 0;
   let quote: string | null = null;
-  for (let i = from; i < source.length; i += 1) {
-    const ch = source[i] ?? '';
+  // Just past the last character that is neither blank nor a comment.
+  let end = from;
+  for (let i = from; i < code.length; i += 1) {
+    const ch = code[i] ?? '';
     if (quote) {
       if (ch === '\\') i += 1;
       else if (ch === quote) quote = null;
+      end = i + 1;
       continue;
     }
+    if (ch === '\n' && depth === 0 && end > from) {
+      const next = code.slice(i).replace(/^[\s\0]+/, '');
+      if (!(GOES_ON_AFTER.test(code.slice(from, end)) || GOES_ON_WITH.test(next))) return end;
+    }
+    if (ch === MASK || /\s/.test(ch)) continue;
+    if (ch === ';' && depth === 0) return i;
     if (ch === '"' || ch === "'" || ch === '`') quote = ch;
     else if (ch === '{' || ch === '[' || ch === '(') depth += 1;
-    else if (ch === '}' || ch === ']' || ch === ')') depth -= 1;
-    else if (ch === ';' && depth === 0) return i;
+    else if (ch === '}' || ch === ']' || ch === ')') {
+      // A `}` ends the block the statement is in. Any other bracket means the
+      // assignment is part of a larger expression, where a loop cannot stand.
+      if (depth === 0) return ch === '}' ? end : -1;
+      depth -= 1;
+    }
+    end = i + 1;
   }
-  return -1;
+  return depth === 0 && !quote && end > from ? end : -1;
 }
 
 const EFFECT_MODES: Record<string, string> = {

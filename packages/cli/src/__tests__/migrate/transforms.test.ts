@@ -239,6 +239,59 @@ describe('status effects and effect modes', () => {
     );
   });
 
+  const loop = (value: string) =>
+    `for (const effect of ${value}) CONFIG.statusEffects[effect.id] = effect;`;
+  const withoutSemicolon: Record<string, [string, string]> = {
+    'before another statement': [
+      'CONFIG.statusEffects = [{ id: "a" }]\nconst x = 1;\n',
+      `${loop('[{ id: "a" }]')}\nconst x = 1;\n`,
+    ],
+    'before a trailing comment': [
+      'CONFIG.statusEffects = list // ours; all of them\nboot()\n',
+      `${loop('list')} // ours; all of them\nboot()\n`,
+    ],
+    'at the end of the file': ['CONFIG.statusEffects = list', loop('list')],
+    'at the end of a block': [
+      'if (ok) { CONFIG.statusEffects = list }\nboot()\n',
+      `if (ok) { ${loop('list')} }\nboot()\n`,
+    ],
+    'with a chain on the next lines': [
+      'CONFIG.statusEffects = list\n  // only ours\n  .filter((e) => e.id)\n  .map(fix)\nboot()\n',
+      `${loop('list\n  // only ours\n  .filter((e) => e.id)\n  .map(fix)')}\nboot()\n`,
+    ],
+    'with a type on the next line': [
+      'CONFIG.statusEffects = list\n  as Effect[];\nboot();\n',
+      `${loop('list\n  as Effect[]')}\nboot();\n`,
+    ],
+    'after a non-null assertion': [
+      'CONFIG.statusEffects = list!\nboot()\n',
+      `${loop('list!')}\nboot()\n`,
+    ],
+    'after a type with brackets': [
+      'CONFIG.statusEffects = [] as Array<X>\nboot()\n',
+      `${loop('[] as Array<X>')}\nboot()\n`,
+    ],
+    'before an increment': ['CONFIG.statusEffects = list\n++count\n', `${loop('list')}\n++count\n`],
+    'with the value on the next line': [
+      'CONFIG.statusEffects =\n  a ||\n  b\nboot()\n',
+      `${loop('a ||\n  b')}\nboot()\n`,
+    ],
+  };
+  for (const [where, [source, output]] of Object.entries(withoutSemicolon)) {
+    it(`ends a status effects assignment without a semicolon ${where}`, () => {
+      expect(statusEffectsAssignment(source).output).toBe(output);
+    });
+  }
+
+  it('leaves an assignment inside a larger expression alone', () => {
+    for (const source of [
+      "Hooks.once('init', () => CONFIG.statusEffects = list);\n",
+      'const r = (CONFIG.statusEffects = list);\n',
+    ]) {
+      expect(statusEffectsAssignment(source)).toEqual({ output: source, changes: [], notes: [] });
+    }
+  });
+
   it('notes that core conditions stay and dropped ones need deleting by id', () => {
     const r = statusEffectsAssignment('CONFIG.statusEffects = [{ id: "a" }];\n');
     expect(r.notes).toHaveLength(1);
