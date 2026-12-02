@@ -59,6 +59,11 @@ Set every token you care about. A theme that only sets `--vttf-bg` inherits
 Forge's text colour, and Forge is dark. Set the surfaces and the text
 together, or the sheet is unreadable.
 
+The five signal colours (steel, mint, gold, rose, violet) follow the same rule.
+They are bright in Forge dark and deep in Forge light. A theme that leaves them
+out takes whichever the page uses, so set them if your theme has badges or roll
+cards.
+
 ## Following the GM's theme
 
 To follow Foundry's own light and dark setting instead of shipping a fixed

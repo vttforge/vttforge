@@ -24,6 +24,7 @@
   --vttf-steel: #00ffe6;
   --vttf-mint: #00ffa0;
   --vttf-gold: #ffd000;
+  --vttf-rose: oklch(0.685 0.175 18);
   --vttf-violet: #a040ff;
   --vttf-font-display: "Major Mono Display", "Courier New", monospace;
   --vttf-font-body: "Space Grotesk", system-ui, sans-serif;
