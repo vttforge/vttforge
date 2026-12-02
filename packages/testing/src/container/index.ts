@@ -505,7 +505,11 @@ export async function startFoundryContainer(
   //    browser does.
   const signed = await fetch(`${baseUrl}/license`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: baseUrl },
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      // Not `baseUrl`: on port 80 the Host header drops the port, and so must this.
+      origin: new URL(baseUrl).origin,
+    },
     body: new URLSearchParams({ agree: 'on', accept: '' }),
     redirect: 'manual',
   });
