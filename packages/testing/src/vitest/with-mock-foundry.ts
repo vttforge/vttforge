@@ -628,7 +628,10 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
             `The user "${user.name}" is not a GM and cannot change the world setting "${id}"`,
           );
         }
-        const changed = !isEqual(values.get(id), value);
+        const before = values.get(id);
+        // Foundry compares with the stored copy, so an object read, changed and
+        // written back counts as changed.
+        const changed = (typeof value === 'object' && before === value) || !isEqual(before, value);
         values.set(id, value);
         // Foundry runs `onChange` only when the value changed. A client setting
         // gets the value and the options, a world setting the user id as well.

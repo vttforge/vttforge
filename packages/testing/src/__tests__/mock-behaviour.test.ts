@@ -436,6 +436,11 @@ describe('settings, the rest of what Foundry does', () => {
     await game.settings.set('my-module', 'mode', { x: [1] });
     await game.settings.set('my-module', 'mode', { x: [1] });
     expect(runs).toBe(2);
+    // Read, changed in place and written back: the same object, a new value.
+    const stored = game.settings.get('my-module', 'mode') as { x: number[] };
+    stored.x.push(2);
+    await game.settings.set('my-module', 'mode', stored);
+    expect(runs).toBe(3);
   });
 
   it('passes the value, the options and, for a world setting, the user id', async () => {
