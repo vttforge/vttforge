@@ -1,5 +1,11 @@
 # @vttforge/vite-plugin
 
+## 0.6.2
+
+### Patch Changes
+
+- baab899: Move `@rolldown/plugin-babel` to 0.3.1. The plugin uses it to lower decorators. Nothing changes in your config.
+
 ## 0.6.1
 
 ### Patch Changes

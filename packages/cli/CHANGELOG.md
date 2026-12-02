@@ -1,5 +1,11 @@
 # @vttforge/cli
 
+## 0.18.9
+
+### Patch Changes
+
+- 2609f3f: The character sheet in the system templates no longer prints a version in its footer. It said `@vttforge/styles · v0.2` whatever version the project had installed.
+
 ## 0.18.8
 
 ### Patch Changes
