@@ -7,7 +7,7 @@ asserts what only a running Foundry can answer.
 ```bash
 cp .env.example .env      # at the repo root: your Foundry licence and login
 bun run build
-bun run test:e2e
+bun --filter @vttforge-e2e/foundry test:e2e
 ```
 
 ## What it covers

@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { baseUrl } from '../scripts/foundry.mjs';
+import { joinAs } from '../scripts/join.mjs';
 
 /** Foundry refuses to lay out below 1024x700 and says so in a banner. */
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -38,16 +38,8 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => consoleErrors.push(String(error)));
 });
 
-/** Join as the Gamemaster the world created on launch, and wait for `ready`. */
-async function joinWorld(page) {
-  await page.goto(`${baseUrl()}/join`);
-  // v14 asks for the user's name in a text field; v13 offered a select.
-  await page.waitForSelector('form[name=join] input[name=username]');
-  await page.fill('form[name=join] input[name=username]', 'Gamemaster');
-  await page.click('form[name=join] button[name=join]');
-  await page.waitForURL('**/game');
-  await page.waitForFunction(() => globalThis.game?.ready === true, null, { timeout: 60_000 });
-}
+/** Join as the Gamemaster the world created on launch. */
+const joinWorld = (page) => joinAs(page, 'Gamemaster');
 
 test('the system registers everything registerSystem was given', async ({ page }) => {
   await joinWorld(page);
