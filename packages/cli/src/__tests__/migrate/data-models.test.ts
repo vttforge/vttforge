@@ -78,7 +78,7 @@ describe('planDataModels', () => {
     expect(plan.documentTypes).toEqual({
       Actor: {
         character: { htmlFields: ['biography'] },
-        npc: { htmlFields: ['description'] },
+        npc: { htmlFields: ['biography', 'description'] },
       },
       Item: { weapon: {} },
     });
@@ -91,9 +91,9 @@ describe('planDataModels', () => {
     const plan = planDataModels({
       Actor: {
         types: ['hero'],
-        htmlFields: ['system.bio', 'gone'],
-        filePathFields: ['portrait', 'missing'],
-        gmOnlyFields: ['secret'],
+        htmlFields: ['system.bio'],
+        filePathFields: ['portrait'],
+        gmOnlyFields: ['secret', 'vault.code'],
         templates: { shared: { details: { notes: '' } } },
         hero: {
           templates: ['shared'],
@@ -102,17 +102,26 @@ describe('planDataModels', () => {
           portrait: '',
           secret: '',
           journal: { details: '' },
+          // Filled at runtime, so the template cannot show that `code` exists.
+          vault: null,
         },
       },
     });
     expect(plan.documentTypes.Actor?.hero).toEqual({
       htmlFields: ['bio', 'description', 'journal.details', 'details.notes'],
       filePathFields: { portrait: ['IMAGE'] },
-      gmOnlyFields: ['secret'],
+      gmOnlyFields: ['secret', 'vault.code'],
     });
     expect(
       plan.notes.some((n) => n.includes('Actor.hero: template.json lists filePathFields')),
     ).toBe(true);
+  });
+
+  it('never makes list elements an HTMLField, which no declared path covers', () => {
+    const plan = planDataModels({ Actor: { types: ['hero'], hero: { notes: ['<p>x</p>'] } } });
+    const source = plan.files.map((file) => file.source).join('');
+    expect(source).toContain('new f.ArrayField(new f.StringField(');
+    expect(source).not.toContain('HTMLField');
   });
 
   it('writes a project that passes audit rule 004', async () => {

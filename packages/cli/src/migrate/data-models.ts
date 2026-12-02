@@ -81,7 +81,9 @@ function fieldFor(
         );
       return 'new f.ArrayField(new f.ObjectField())';
     }
-    return `new f.ArrayField(${fieldFor(key, first, `${path}[]`, notes, indent)})`;
+    // No key, so the elements are never an HTMLField: the server sanitizes by
+    // declared path, and a list has none per element.
+    return `new f.ArrayField(${fieldFor('', first, `${path}[]`, notes, indent)})`;
   }
   if (value !== null && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>);
@@ -112,16 +114,6 @@ function inferredHtmlPaths(data: Record<string, unknown>, prefix = ''): string[]
     }
   }
   return out;
-}
-
-/** Whether a dotted path resolves to a key in the data. */
-function hasPath(data: Record<string, unknown>, path: string): boolean {
-  let current: unknown = data;
-  for (const part of path.split('.')) {
-    if (current === null || typeof current !== 'object' || !(part in current)) return false;
-    current = (current as Record<string, unknown>)[part];
-  }
-  return true;
 }
 
 /** Paths in a template.json list are relative to `system`; a stray prefix is dropped. */
@@ -233,13 +225,15 @@ export function planDataModels(
       files.push({ path: `${docDir}/${type}-data.${ext}`, source: classSource });
       const meta: Record<string, unknown> = {};
       const fragments = listed.filter((t) => t in templates).map((t) => templates[t] ?? {});
-      const declares = (path: string) => [own, ...fragments].some((data) => hasPath(data, path));
-      const declared = (doc.htmlFields ?? []).map(bare).filter(declares);
+      // Every listed path goes to every type, as the server does with the
+      // document-level lists. A path the type lacks is harmless; one left out
+      // is a field stored unsanitized or shown to players.
+      const declared = (doc.htmlFields ?? []).map(bare);
       const inferred = [own, ...fragments].flatMap((data) => inferredHtmlPaths(data));
       const html = [...new Set([...declared, ...inferred])];
       if (html.length) meta.htmlFields = html;
       if (Array.isArray(doc.filePathFields)) {
-        const paths = doc.filePathFields.map(bare).filter(declares);
+        const paths = doc.filePathFields.map(bare);
         if (paths.length) {
           meta.filePathFields = Object.fromEntries(paths.map((p) => [p, ['IMAGE']]));
           notes.push(
@@ -247,12 +241,12 @@ export function planDataModels(
           );
         }
       } else if (doc.filePathFields && typeof doc.filePathFields === 'object') {
-        const entries = Object.entries(doc.filePathFields).filter(([p]) => declares(bare(p)));
+        const entries = Object.entries(doc.filePathFields);
         if (entries.length) {
           meta.filePathFields = Object.fromEntries(entries.map(([p, c]) => [bare(p), c]));
         }
       }
-      const gmOnly = (doc.gmOnlyFields ?? []).map(bare).filter(declares);
+      const gmOnly = (doc.gmOnlyFields ?? []).map(bare);
       if (gmOnly.length) meta.gmOnlyFields = gmOnly;
       documentTypes[document][type] = meta;
       modelNames.push(`${type}: ${className}`);
