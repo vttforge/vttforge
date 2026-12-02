@@ -13,6 +13,7 @@
  */
 
 import type { DocumentConfig, FoundryConfig } from '@vttforge/types';
+import { mergeObject } from './merge-object.js';
 
 /** A Foundry document, as much of one as a unit test needs. */
 export interface MockDocument {
@@ -32,6 +33,8 @@ export interface MockDocument {
 
 export interface MockDocumentOptions {
   id?: string;
+  /** Foundry's own key. `create` and `createDocuments` read it only with `keepId`. */
+  _id?: string;
   name?: string;
   type?: string;
   // biome-ignore lint/suspicious/noExplicitAny: mirrors MockDocument.system
@@ -39,41 +42,12 @@ export interface MockDocumentOptions {
   flags?: Record<string, Record<string, unknown>>;
 }
 
+/** The second argument of `create` and `createDocuments`. */
+interface CreateOperation {
+  keepId?: boolean;
+}
+
 let nextId = 0;
-
-/** `{'system.hp.value': 3}` → `{system: {hp: {value: 3}}}`. */
-function expand(flat: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [path, value] of Object.entries(flat)) {
-    const parts = path.split('.');
-    const last = parts.pop();
-    if (!last) continue;
-    let target = out;
-    for (const part of parts) {
-      target[part] ??= {};
-      target = target[part] as Record<string, unknown>;
-    }
-    target[last] = value;
-  }
-  return out;
-}
-
-/** Deep-merge, the way a document update behaves. Arrays replace wholesale. */
-function merge(target: Record<string, unknown>, source: Record<string, unknown>): void {
-  for (const [key, value] of Object.entries(source)) {
-    const isPlain =
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      Object.getPrototypeOf(value) === Object.prototype;
-    if (isPlain) {
-      if (typeof target[key] !== 'object' || target[key] === null) target[key] = {};
-      merge(target[key] as Record<string, unknown>, value as Record<string, unknown>);
-    } else {
-      target[key] = value;
-    }
-  }
-}
 
 function createMockDocument(kind: string, options: MockDocumentOptions = {}): MockDocument {
   nextId += 1;
@@ -109,10 +83,11 @@ function createMockDocument(kind: string, options: MockDocumentOptions = {}): Mo
      * loses data.
      *
      * Dotted keys are expanded first, because that is how updates arrive.
+     * `_del` and `_replace(value)` are applied, as in Foundry.
      */
     update: async (delta) => {
       updates.push(delta);
-      merge(doc as unknown as Record<string, unknown>, expand(delta));
+      mergeObject(doc, delta, { applyOperators: true });
       return doc;
     },
   };
@@ -145,16 +120,40 @@ export function createMockItem(options: MockDocumentOptions = {}): MockDocument 
  * ```
  */
 export function createMockConfig(overrides: Partial<FoundryConfig> = {}): FoundryConfig {
+  // One mock environment per call: the ids taken, per document class. A fresh
+  // call starts empty, so one test never sees another's documents.
+  const taken = new Map<string, Set<string>>();
+
+  const make = (kind: string, data: Record<string, unknown>, operation: CreateOperation) => {
+    const ids = taken.get(kind) ?? new Set<string>();
+    taken.set(kind, ids);
+    const fields = { ...data } as MockDocumentOptions;
+    // Foundry reads `_id` only with `keepId`. Without it a new id is made.
+    const wanted = operation.keepId ? (fields._id ?? fields.id) : undefined;
+    fields._id = undefined;
+    fields.id = wanted;
+    if (wanted !== undefined && ids.has(wanted)) {
+      throw new Error(`The _id [${wanted}] already exists within the ${kind} collection`);
+    }
+    const document = createMockDocument(kind, fields);
+    ids.add(document.id);
+    return document;
+  };
+
   const doc = (kind: string): DocumentConfig => ({
     // biome-ignore lint/complexity/noStaticOnlyClass: documentClass has to be a constructor, and the document writes live on the class
     documentClass: class MockDocumentClass {
-      static async create(data: Record<string, unknown>): Promise<MockDocument> {
-        return createMockDocument(kind, data as MockDocumentOptions);
+      static async create(
+        data: Record<string, unknown>,
+        operation: CreateOperation = {},
+      ): Promise<MockDocument> {
+        return make(kind, data, operation);
       }
       static async createDocuments(
         data: readonly Record<string, unknown>[],
+        operation: CreateOperation = {},
       ): Promise<MockDocument[]> {
-        return data.map((entry) => createMockDocument(kind, entry as MockDocumentOptions));
+        return data.map((entry) => make(kind, entry, operation));
       }
     },
     dataModels: {},
@@ -166,13 +165,23 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     ActiveEffect: {
       ...doc('ActiveEffect'),
       changeTypes: {},
-      phases: ['initial', 'final'],
+      // `@vttforge/types` says `string[]`. Foundry keys phases by id.
+      phases: {} as unknown as string[],
       expiryEvents: {},
       expiryAction: 'update',
     },
     Combat: { ...doc('Combat'), initiative: { formula: null } },
     Combatant: doc('Combatant'),
-    ChatMessage: { ...doc('ChatMessage'), modes: {} },
+    ChatMessage: {
+      ...doc('ChatMessage'),
+      modes: {
+        public: { label: 'Public', icon: 'fa-solid fa-globe' },
+        gm: { label: 'Private GM', icon: 'fa-solid fa-user-secret' },
+        blind: { label: 'Blind GM', icon: 'fa-solid fa-eye-slash' },
+        self: { label: 'Self', icon: 'fa-solid fa-user' },
+        ic: { label: 'In Character', icon: 'fa-solid fa-comment' },
+      },
+    },
     JournalEntry: doc('JournalEntry'),
     JournalEntryPage: doc('JournalEntryPage'),
     Scene: doc('Scene'),
@@ -190,7 +199,8 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
       randomUniform: Math.random,
       parser: class MockParser {},
     },
-    TextEditor: { enrichers: [] },
+    // `@vttforge/types` says `Record`. Foundry keeps an array.
+    TextEditor: { enrichers: [], inserts: [] as unknown as Record<string, unknown> },
     statusEffects: {},
     specialStatusEffects: {},
     queries: {},
