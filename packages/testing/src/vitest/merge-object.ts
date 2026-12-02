@@ -69,7 +69,7 @@ export function isEqual(a: unknown, b: unknown): boolean {
 }
 
 /** Copies plain objects and arrays. Anything else is kept by reference. */
-export function cloneValue<T>(value: T): T {
+function cloneValue<T>(value: T): T {
   if (Array.isArray(value)) return value.map((entry) => cloneValue(entry)) as T;
   if (isPlainObject(value)) {
     const out: Record<string, unknown> = {};
