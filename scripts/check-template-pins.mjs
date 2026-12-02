@@ -9,6 +9,9 @@
  * superseded, and nothing notices: no CI job builds a scaffolded project, so
  * it only surfaces after publishing.
  *
+ * A package.json printed in README.md or in the docs site goes stale the same
+ * way, so every caret range there gets the same check.
+ *
  * This has landed three times. The check compares each pin against the version
  * the NEXT release will publish, not the current one — because between fixing a
  * pin and the release landing, the pin legitimately names a version that does
@@ -95,6 +98,28 @@ const current = currentVersions();
 const planned = await plannedVersions();
 const problems = [];
 
+/** Record a range that the next release of its package falls outside of. */
+function check(where, name, range) {
+  if (!current.has(name)) return;
+  const target = planned.get(name) ?? current.get(name);
+  if (Bun.semver.satisfies(target, range)) return;
+  problems.push({ where, name, range, target, pending: planned.has(name) });
+}
+
+// A package.json printed in the docs is copied the same way a template is.
+// The generated reference is left out: it is written from the source. An exact
+// version is an example of pinning one, so only caret ranges count.
+const docs = ['README.md', ...new Bun.Glob('apps/docs/src/**/*.md').scanSync(repoRoot)];
+for (const path of docs) {
+  if (path.startsWith('apps/docs/src/reference/')) continue;
+  const text = readFileSync(join(repoRoot, path), 'utf8');
+  for (const [, name, range] of text.matchAll(
+    /"((?:@vttforge\/|create-)[\w-]+)":\s*"(\^[^"]+)"/g,
+  )) {
+    check(path, name, range);
+  }
+}
+
 for (const entry of readdirSync(templatesDir, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
   const manifestPath = join(templatesDir, entry.name, 'package.json');
@@ -107,16 +132,7 @@ for (const entry of readdirSync(templatesDir, { withFileTypes: true })) {
 
   for (const group of ['dependencies', 'devDependencies']) {
     for (const [name, range] of Object.entries(pkg[group] ?? {})) {
-      if (!current.has(name)) continue;
-      const target = planned.get(name) ?? current.get(name);
-      if (Bun.semver.satisfies(target, range)) continue;
-      problems.push({
-        template: entry.name,
-        name,
-        range,
-        target,
-        pending: planned.has(name),
-      });
+      check(`packages/cli/templates/${entry.name}/package.json`, name, range);
     }
   }
 }
@@ -148,7 +164,7 @@ for (const entry of readdirSync(templatesDir, { withFileTypes: true })) {
 const cliUnshipped = movedPins.size > 0 && !planned.has(CLI_PACKAGE);
 
 if (problems.length === 0 && !cliUnshipped) {
-  console.log(`Template pins OK — ${current.size} workspace packages checked.`);
+  console.log(`Template and docs pins OK: ${current.size} workspace packages checked.`);
   process.exit(0);
 }
 
@@ -168,13 +184,13 @@ if (cliUnshipped) {
   console.error('');
 }
 
-console.error('Template pins name versions the next release will not publish:\n');
+console.error('These pins name versions the next release will not publish:\n');
 for (const p of problems) {
-  const where = p.pending ? 'the pending release publishes' : 'the workspace is on';
-  console.error(`  ${p.template}: ${p.name} pinned "${p.range}", but ${where} ${p.target}`);
+  const state = p.pending ? 'the pending release publishes' : 'the workspace is on';
+  console.error(`  ${p.where}: ${p.name} pinned "${p.range}", but ${state} ${p.target}`);
 }
 console.error(
   '\nOn a 0.x version a caret pins the minor, so a minor bump falls outside the range.',
 );
-console.error('Update the pin in packages/cli/templates/*/package.json to match.');
+console.error('Update each pin to match.');
 process.exit(1);

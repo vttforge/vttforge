@@ -78,6 +78,30 @@ Updates merge and dotted paths expand, because that is what Foundry does. A
 mock that replaced instead of merging would let a test pass while the real
 thing drops every sibling key.
 
+### The mock refuses what Foundry refuses
+
+- `game.settings.set` rejects for a setting nobody registered, and for a `world`
+  setting when the user is not a Gamemaster. The default user is one;
+  pass `user: { isGM: false }` to test a player.
+- `Hooks.call` stops at the first listener that returns `false`.
+- On the document classes of `createMockConfig()`, `create` with `keepId`
+  rejects an `_id` that is taken. Without `keepId` the document gets a new id.
+
+`users` fills `game.users`, with `activeGM`, for code that runs on one
+Gamemaster's client:
+
+```ts
+const foundry = withMockFoundry({
+  user: { id: 'assistant', role: 3 },
+  users: [{ id: 'gm', isGM: true }],
+});
+
+game.users.activeGM.id; // 'gm'
+```
+
+The [package README](https://github.com/vttforge/vttforge/blob/main/packages/testing/README.md)
+lists every case.
+
 ## In a real world
 
 ```ts

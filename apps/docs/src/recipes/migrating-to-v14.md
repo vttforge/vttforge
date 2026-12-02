@@ -69,6 +69,17 @@ await actor.update({ 'system.stats': _replace({ str: 10 }) });
 `Roll#toMessage` and `ChatMessage.create`. The user default is
 `game.settings.get('core', 'messageMode')`.
 
+Do not rename the key inside `messageOptions` of a `rollInitiative` call.
+`rollInitiative` reads `messageMode` next to `messageOptions` and ignores one
+inside it, so a Gamemaster's private roll would go public:
+
+```js
+combat.rollInitiative(ids, { messageOptions: { rollMode: 'gmroll' } }); // v13
+combat.rollInitiative(ids, { messageMode: 'gm' });                      // v14
+```
+
+The v13 form still works on v14, with a deprecation warning.
+
 **Active Effects are typed documents.** `changes` moved to `system.changes`,
 and the numeric `mode` became a string `type` (`add`, `multiply`, `override`,
 `upgrade`, `downgrade`, `subtract`, `custom`). Stored v13 data migrates on
