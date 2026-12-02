@@ -164,6 +164,11 @@ describe('VTTF-AUDIT-014: CONFIG.statusEffects assigned wholesale', () => {
     expect(await auditSource('CONFIG.statusEffects.prone = { id: "prone" };\n')).toEqual([]);
     expect(await auditSource('if (CONFIG.statusEffects === undefined) {}\n')).toEqual([]);
   });
+
+  it('says the assignment replaces the whole palette', async () => {
+    const findings = await auditSource('CONFIG.statusEffects = [{ id: "prone" }];\n');
+    expect(findings[0]?.message).toContain('replaces the whole palette');
+  });
 });
 
 describe('VTTF-AUDIT-015: legacyTransferral', () => {
@@ -229,6 +234,33 @@ describe('VTTF-AUDIT-018: Application v1 bases', () => {
         'class S extends foundry.applications.sheets.ActorSheetV2 {}\nclass D extends DialogV2 {}\n',
       ),
     ).toEqual([]);
+  });
+});
+
+describe('VTTF-AUDIT-023: the legacy Dialog class', () => {
+  const only023 = async (src: string) => {
+    await writeFile(join(cwd, 'main.mjs'), src, 'utf8');
+    const report = await runAudit({ cwd });
+    return report.findings.filter((f) => f.ruleId === 'VTTF-AUDIT-023');
+  };
+
+  it('flags new Dialog and the static helpers as LOW', async () => {
+    const first = await only023('new Dialog({ title: "x", buttons: {} }).render(true);\n');
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ severity: 'LOW', line: 1 });
+    expect(first[0]?.remediation).toContain('DialogV2');
+    expect(await only023('const ok = await Dialog.confirm({ title: "x" });\n')).toHaveLength(1);
+    expect(await only023('await Dialog.prompt({ title: "x" });\n')).toHaveLength(1);
+    expect(await only023('await Dialog.wait({ title: "x" });\n')).toHaveLength(1);
+    expect(await only023('new foundry.appv1.api.Dialog({});\n')).toHaveLength(1);
+  });
+
+  it('passes DialogV2, a quoted call and a Dialog the file owns', async () => {
+    expect(await only023('await foundry.applications.api.DialogV2.confirm({});\n')).toEqual([]);
+    expect(await only023('new DialogV2({ buttons: [] });\n')).toEqual([]);
+    expect(await only023('// new Dialog({})\nconst s = "Dialog.confirm(";\n')).toEqual([]);
+    expect(await only023('import { Dialog } from "./ui.js";\nnew Dialog({});\n')).toEqual([]);
+    expect(await only023('class Dialog {}\nnew Dialog();\n')).toEqual([]);
   });
 });
 

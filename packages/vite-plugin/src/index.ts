@@ -221,6 +221,8 @@ async function collectWatchPaths(opts: ResolvedOptions): Promise<string[]> {
 interface ManifestSyncResult {
   /** Resolved CSS entry paths (relative to project root) discovered in the manifest. */
   styles: string[];
+  /** How many `esmodules` the source manifest listed. The built one lists one. */
+  sourceEsmodules: number;
 }
 
 function syncManifest(opts: ResolvedOptions, builtCssSources: Set<string>): ManifestSyncResult {
@@ -255,6 +257,7 @@ function syncManifest(opts: ResolvedOptions, builtCssSources: Set<string>): Mani
     const version = typeof manifest.version === 'string' ? manifest.version : '';
     manifest.download = opts.downloadUrl.replaceAll('{version}', version);
   }
+  const sourceEsmodules = Array.isArray(manifest.esmodules) ? manifest.esmodules.length : 0;
   manifest.esmodules = [JS_ENTRY_FILENAME];
   const originalStyles = extractStyleEntries(manifest.styles);
   const cssEntries: string[] = [];
@@ -287,7 +290,75 @@ function syncManifest(opts: ResolvedOptions, builtCssSources: Set<string>): Mani
   }
   manifest.styles = rewrittenStyles;
   writeFileSync(manifestDest, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return { styles: cssEntries };
+  return { styles: cssEntries, sourceEsmodules };
+}
+
+function isRemote(path: string): boolean {
+  return /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(path);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Every local path the built manifest names, with the field it came from. A
+ * path is local unless it is a URL. A leading `modules/<id>/` or
+ * `systems/<id>/` is Foundry's prefix for the package folder, so it is dropped.
+ */
+function manifestLocalPaths(manifest: Record<string, unknown>, id: string): [string, string][] {
+  const out: [string, string][] = [];
+  const prefix = new RegExp(`^/?(?:modules|systems)/${escapeRegExp(id)}/`);
+  const add = (field: string, value: unknown) => {
+    if (typeof value !== 'string' || value.length === 0 || isRemote(value)) return;
+    const path = value
+      .replace(/[?#].*$/, '')
+      .replace(prefix, '')
+      .replace(/^\.?\//, '');
+    out.push([field, path]);
+  };
+  const objects = (field: string): Record<string, unknown>[] => {
+    const value = manifest[field];
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (e): e is Record<string, unknown> => e !== null && typeof e === 'object' && !Array.isArray(e),
+    );
+  };
+  for (const lang of objects('languages')) add('languages[].path', lang.path);
+  for (const pack of objects('packs')) add('packs[].path', pack.path);
+  for (const entry of extractStyleEntries(manifest.styles)) add('styles[].src', entry.src);
+  for (const field of ['esmodules', 'scripts']) {
+    const value = manifest[field];
+    if (Array.isArray(value)) for (const entry of value) add(field, entry);
+  }
+  for (const field of ['readme', 'license', 'changelog']) add(field, manifest[field]);
+  for (const media of objects('media')) add('media[].url', media.url);
+  return out;
+}
+
+/**
+ * Warn about every local path in the built manifest that `dist/` does not
+ * hold. Foundry loads these paths by URL, so a missing file is a 404 in the
+ * world, not an error at build time. A pack may be a file or a directory.
+ */
+function warnMissingManifestPaths(opts: ResolvedOptions, sourceEsmodules: number): void {
+  const canonical = opts.kind === 'system' ? 'system.json' : 'module.json';
+  const built = readJsonSafe(resolve(opts.outDir, canonical));
+  if (!built) return;
+  for (const [field, path] of manifestLocalPaths(built, opts.id)) {
+    if (existsSync(resolve(opts.outDir, path))) continue;
+    const remedy = field.startsWith('packs')
+      ? 'Build the pack before the bundle, or fix the path. Ignore this if you pack into dist/ afterwards.'
+      : 'Foundry answers 404 for it. Add it to `staticAssets` or fix the path.';
+    console.warn(
+      `[vttforge] The built manifest lists '${path}' under ${field}, but dist/ has no such file. ${remedy}`,
+    );
+  }
+  if (sourceEsmodules > 1) {
+    console.warn(
+      `[vttforge] The manifest lists ${sourceEsmodules} esmodules. The build keeps only the bundled entry '${JS_ENTRY_FILENAME}'. Import the others from '${opts.entry}' so they are bundled.`,
+    );
+  }
 }
 
 /**
@@ -448,6 +519,7 @@ function vttforgePlugin(options: VttforgeOptions): Plugin {
       // bookkeeping (which can clear non-bundled files mid-build).
       await copyStatic(resolved);
       const result = syncManifest(resolved, builtCssSources);
+      warnMissingManifestPaths(resolved, result.sourceEsmodules);
       if (result.styles.length !== cssEntries.length) {
         console.warn(
           `[vttforge] Manifest declared ${result.styles.length} style entries, plugin saw ${cssEntries.length}.`,

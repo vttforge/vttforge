@@ -233,6 +233,117 @@ describe('@vttforge/vite-plugin', () => {
       expect(manifest.styles).toEqual([{ src: 'styles/main.css' }]);
     });
 
+    describe('missing manifest paths', () => {
+      async function warningsFor(manifest: Record<string, unknown>): Promise<string[]> {
+        const path = resolve(workdir, 'system.json');
+        const source = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+        writeFileSync(path, JSON.stringify({ ...source, ...manifest }), 'utf8');
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => {
+          warnings.push(args.join(' '));
+        };
+        try {
+          const plugin = mainPlugin(vttforge(defaultOptions()));
+          await invokeConfigHook(plugin, workdir);
+          // The bundler writes the entry before writeBundle runs.
+          mkdirSync(resolve(workdir, 'dist'), { recursive: true });
+          writeFileSync(resolve(workdir, 'dist/main.mjs'), '', 'utf8');
+          mkdirSync(resolve(workdir, 'dist/styles'), { recursive: true });
+          writeFileSync(resolve(workdir, 'dist/styles/main.css'), '', 'utf8');
+          await invokeHook(plugin, 'writeBundle');
+        } finally {
+          console.warn = original;
+        }
+        return warnings.filter((w) => w.includes('dist/ has no such file'));
+      }
+
+      it('is quiet when every local path exists', async () => {
+        expect(await warningsFor({})).toEqual([]);
+      });
+
+      it('warns for each kind of missing path and names the field', async () => {
+        const warnings = await warningsFor({
+          languages: [{ lang: 'fr', name: 'Français', path: 'lang/fr.json' }],
+          packs: [{ name: 'gear', label: 'Gear', path: 'packs/gear', type: 'Item' }],
+          scripts: ['scripts/legacy.js'],
+          readme: 'README.md',
+          license: 'LICENSE',
+          changelog: 'CHANGELOG.md',
+          media: [{ type: 'cover', url: 'art/cover.webp' }],
+        });
+        const text = warnings.join('\n');
+        for (const field of [
+          'languages[].path',
+          'packs[].path',
+          'scripts',
+          'readme',
+          'license',
+          'changelog',
+          'media[].url',
+        ]) {
+          expect(text).toContain(`under ${field},`);
+        }
+        expect(warnings.find((w) => w.includes('packs/gear'))).toContain('Build the pack');
+        expect(warnings).toHaveLength(7);
+      });
+
+      it('strips the package folder prefix and ignores URLs', async () => {
+        const warnings = await warningsFor({
+          languages: [
+            { lang: 'en', name: 'English', path: 'systems/fixture-system/lang/en.json?v=2' },
+          ],
+          readme: 'https://example.invalid/README.md',
+          license: 'modules/fixture-system/LICENSE',
+          media: [{ type: 'cover', url: 'https://example.invalid/cover.webp' }],
+        });
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain("'LICENSE'");
+      });
+
+      it('accepts a pack that is a directory or a file', async () => {
+        mkdirSync(resolve(workdir, 'packs/gear'), { recursive: true });
+        writeFileSync(resolve(workdir, 'packs/gear/000001.ldb'), '', 'utf8');
+        writeFileSync(resolve(workdir, 'packs/old.db'), '', 'utf8');
+        const warnings = await warningsFor({
+          packs: [
+            { name: 'gear', label: 'Gear', path: 'packs/gear', type: 'Item' },
+            { name: 'old', label: 'Old', path: 'packs/old.db', type: 'Item' },
+          ],
+        });
+        expect(warnings).toEqual([]);
+      });
+
+      it('warns when the source lists more than one esmodule', async () => {
+        const path = resolve(workdir, 'system.json');
+        const source = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+        writeFileSync(
+          path,
+          JSON.stringify({ ...source, esmodules: ['scripts/main.mjs', 'scripts/extra.mjs'] }),
+          'utf8',
+        );
+        const warnings: string[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => {
+          warnings.push(args.join(' '));
+        };
+        try {
+          const plugin = mainPlugin(vttforge(defaultOptions()));
+          await invokeConfigHook(plugin, workdir);
+          mkdirSync(resolve(workdir, 'dist'), { recursive: true });
+          writeFileSync(resolve(workdir, 'dist/main.mjs'), '', 'utf8');
+          mkdirSync(resolve(workdir, 'dist/styles'), { recursive: true });
+          writeFileSync(resolve(workdir, 'dist/styles/main.css'), '', 'utf8');
+          await invokeHook(plugin, 'writeBundle');
+        } finally {
+          console.warn = original;
+        }
+        const esm = warnings.filter((w) => w.includes('2 esmodules'));
+        expect(esm).toHaveLength(1);
+        expect(esm[0]).toContain("keeps only the bundled entry 'main.mjs'");
+      });
+    });
+
     it('writes the release URLs, and expands {version} in the download', async () => {
       const plugin = mainPlugin(
         vttforge(

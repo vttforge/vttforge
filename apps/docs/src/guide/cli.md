@@ -86,8 +86,8 @@ deprecation warning that turns into a removal two versions from now.
 | `VTTF-AUDIT-001` | HIGH | `flags.hotReload` in the wrong shape, so hot reload is silently off |
 | `VTTF-AUDIT-002` | HIGH | Top-level `gridDistance` / `gridUnits`; v14 dropped the shim, so the system falls back to the default grid with no warning |
 | `VTTF-AUDIT-003` | LOW | `styles` as an array of strings, the v12 shape |
-| `VTTF-AUDIT-004` | MEDIUM | An `HTMLField` or `FilePathField` not listed in `documentTypes`, nor at the document level of a `template.json` that still lists the type; the server only sanitises declared paths |
-| `VTTF-AUDIT-005` | MEDIUM | A `TypeDataModel` without `prepareBaseData`; Active Effects apply between it and `prepareDerivedData` |
+| `VTTF-AUDIT-004` | MEDIUM, HIGH | An `HTMLField` or `FilePathField` not listed in `documentTypes`, nor at the document level of a `template.json` that still lists the type; the server only sanitises declared paths. HIGH when `htmlFields` or `filePathFields` lists the path with a `system.` prefix: the server adds that prefix itself, so the entry matches nothing and the value is stored unchecked. Write paths relative to `system` |
+| `VTTF-AUDIT-005` | MEDIUM | A `TypeDataModel` without `prepareBaseData`; Active Effects apply in an `initial` phase between it and `prepareDerivedData`, and in a `final` phase after |
 | `VTTF-AUDIT-006` | LOW | An `_addDataFieldMigrations` override; the signature is not what it looks like |
 | `VTTF-AUDIT-007` | MEDIUM | `primaryTokenAttribute` / `secondaryTokenAttribute` not pointing at a `{ value, max }` field, in a data model (a `SchemaField` with both keys, or `resourceField()`) or in `template.json`; the token bar degrades with no error |
 | `VTTF-AUDIT-008` | HIGH | A sheet template that opens its own `<form>` when the sheet base already is one; the fields belong to the inner form, so closing the sheet drops every edit |
@@ -96,7 +96,7 @@ deprecation warning that turns into a removal two versions from now.
 | `VTTF-AUDIT-011` | HIGH | A bare `mergeObject`, `getProperty`, `deepClone` and friends, `Math.clamped`, or `game.template`; v14 removed the shims, so the call throws the first time it runs |
 | `VTTF-AUDIT-012` | MEDIUM | A `-=key` or `==key` update key; replaced by `_del` and `_replace`, removed in v16 |
 | `VTTF-AUDIT-013` | MEDIUM | `rollMode`, `CONFIG.Dice.rollModes` or `DICE_ROLL_MODES`; replaced by `messageMode` and `CONFIG.ChatMessage.modes`, removed in v16 |
-| `VTTF-AUDIT-014` | MEDIUM | `CONFIG.statusEffects = [...]`; the setter empties the collection first and drops what other packages added |
+| `VTTF-AUDIT-014` | MEDIUM | `CONFIG.statusEffects = [...]`; the assignment replaces the whole palette and drops the core conditions and what other packages added |
 | `VTTF-AUDIT-015` | MEDIUM | `legacyTransferral`; v14 removed the flag and applies Item effects in place |
 | `VTTF-AUDIT-016` | MEDIUM | `CONST.ACTIVE_EFFECT_MODES`; changes now live in `system.changes` with a string `type`, removed in v16 |
 | `VTTF-AUDIT-017` | MEDIUM | The jQuery `renderChatMessage` hook; removed in v15, `renderChatMessageHTML` hands the element |
@@ -105,6 +105,7 @@ deprecation warning that turns into a removal two versions from now.
 | `VTTF-AUDIT-020` | HIGH | A release workflow that zips the checkout of a project that builds to `dist/`, or builds and then zips the source tree; the published package has no entry file and no world starts on it |
 | `VTTF-AUDIT-021` | HIGH | A template that calls <code v-pre>{{#select}}</code> or <code v-pre>{{colorPicker}}</code>; v14 removed both, so the template throws "Missing helper" and whatever renders it never opens |
 | `VTTF-AUDIT-022` | HIGH | Source that talks on the package socket channel while the manifest has no `"socket": true`; Foundry never opens the channel, the emit returns without an error, and no listener anywhere fires |
+| `VTTF-AUDIT-023` | LOW | A call on the legacy `Dialog` class: `new Dialog(`, `Dialog.confirm(`, `Dialog.prompt(` or `Dialog.wait(`; removed in v16, use `DialogV2`. A file that defines or imports its own `Dialog` is skipped |
 
 Rule 022 wants the package channel, not the socket. Core events ride the same
 socket under their own names and work without the flag, so a bare
@@ -148,7 +149,7 @@ that still needs a hand.
 | v13 aliases | `renderTemplate(p, d)`, `extends ActorSheet`, `Actors.registerSheet(...)` | `foundry.applications.handlebars.renderTemplate(p, d)`, `extends foundry.appv1.sheets.ActorSheet`, `foundry.documents.collections.Actors.registerSheet(...)` |
 | Data operators | `'-=system.bio': null`, `` [`flags.${id}.-=old`]: null ``, `"==system.stats": {...}` | `'system.bio': _del`, `` [`flags.${id}.old`]: _del ``, `"system.stats": _replace({...})` |
 | | `performDeletions: true`, `foundry.utils.objectsEqual` | `applyOperators: true`, `foundry.utils.equals` |
-| Roll modes | `rollMode: 'gmroll'`, `game.settings.get('core', 'rollMode')` | `messageMode: 'gm'`, `game.settings.get('core', 'messageMode')` |
+| Roll modes | `rollMode: 'gmroll'`, `game.settings.get('core', 'rollMode')` | `messageMode: 'gm'`, `game.settings.get('core', 'messageMode')`. A `rollMode` inside `messageOptions` stays, with a note: `rollInitiative` reads the new key one level up |
 | | `rollMode: chosen` | `messageMode: Roll._mapLegacyRollMode(chosen)` |
 | | `CONFIG.Dice.rollModes`, `CONST.DICE_ROLL_MODES.PRIVATE` | `CONFIG.ChatMessage.modes`, `"gm"` |
 | Context menus and header controls | `name`, `condition`, `callback` | `label`, `visible`, `onClick` |
