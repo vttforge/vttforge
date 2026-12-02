@@ -29,7 +29,8 @@ export interface ChatSpeakerData {
 export interface ChatMessageLike<System = Record<string, unknown>> extends DocumentMembers<System> {
   readonly style: number;
   readonly author: UserLike | null;
-  readonly timestamp: number;
+  /** `null` until the server stamps it, so in `_preCreate` too. */
+  readonly timestamp: number | null;
   readonly content: string;
   readonly flavor: string;
   readonly title: string;

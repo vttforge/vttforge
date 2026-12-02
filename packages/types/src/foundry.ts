@@ -55,8 +55,9 @@ export interface ApplicationV2Members {
   _onFirstRender(context: ApplicationRenderContext, options: ApplicationRenderOptions): void;
 
   /** Move the window into its own browser window. New in v14. */
-  detachWindow(): void;
-  attachWindow(): void;
+  detachWindow(options?: ApplicationRenderOptions): Promise<unknown>;
+  /** Bring it back. */
+  attachWindow(options?: ApplicationRenderOptions): Promise<unknown>;
 
   /** The resolved options this instance was constructed with. */
   readonly options: ApplicationConfiguration;
@@ -169,7 +170,7 @@ export interface FoundryApplicationsApi {
     input(options?: Record<string, unknown>): Promise<unknown>;
     /** Ask another client the question, and wait for that client's answer. */
     query(options?: Record<string, unknown>): Promise<unknown>;
-    /** Render and wait. Rejects when dismissed, unless told otherwise. */
+    /** Render and wait. Resolves to `null` when dismissed; `rejectClose: true` rejects instead. */
     wait(options?: Record<string, unknown>): Promise<unknown>;
   };
   /** Adds `PARTS` and template rendering to an ApplicationV2 subclass. */

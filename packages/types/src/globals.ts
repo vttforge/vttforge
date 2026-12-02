@@ -297,7 +297,13 @@ export interface Game {
   readonly permissions: Record<string, readonly number[]>;
 
   readonly user: UserLike | null;
-  readonly users: WorldCollection<UserLike>;
+  readonly users: WorldCollection<UserLike> & {
+    /**
+     * The one Gamemaster client that should do world-level work, or `null` when
+     * none is online. Several users can have `isGM`; only one is this.
+     */
+    readonly activeGM?: UserLike | null;
+  };
   readonly actors: WorldCollection<ActorLike>;
   readonly items: WorldCollection<ItemLike>;
   readonly journal: WorldCollection<JournalEntryLike>;
@@ -389,6 +395,14 @@ export type DocumentConstructor = AnyClass & {
     data: readonly Record<string, unknown>[],
     operation?: Record<string, unknown>,
   ): Promise<unknown[]>;
+  /**
+   * Create the entries whose `_id` is new and replace the ones that exist, in
+   * one batch. Only in current v14 builds, so check for it before calling.
+   */
+  createOrReplaceDocuments?(
+    data: readonly Record<string, unknown>[],
+    operation?: Record<string, unknown>,
+  ): Promise<{ created: unknown[]; replaced: unknown[] }>;
 };
 
 /** What every `CONFIG.<Document>` entry carries. */
@@ -413,7 +427,8 @@ export interface DocumentConfig<TClass = DocumentConstructor> {
 export interface ActiveEffectConfig extends DocumentConfig {
   /** Register a package's own change type here, in `init`. */
   changeTypes: Record<string, unknown>;
-  phases: string[];
+  /** Phases a package adds, keyed by id. Foundry's own two are not listed here. */
+  phases: Record<string, { label: string; hint?: string }>;
   expiryEvents: Record<string, string>;
   expiryAction: 'update' | 'delete' | null;
 }
@@ -433,7 +448,10 @@ export interface DiceConfig {
 
 export interface ChatMessageConfig extends DocumentConfig {
   /** The replacement for the removed `CONFIG.Dice.rollModes`. */
-  modes: Record<string, { label: string; icon?: string }>;
+  modes: Record<
+    string,
+    { label: string; icon?: string; handler?: (chatData: Record<string, unknown>) => unknown }
+  >;
   template?: string;
 }
 
@@ -444,9 +462,12 @@ export interface TextEditorConfig {
     enricher: (match: RegExpMatchArray, options: Record<string, unknown>) => Promise<Node | null>;
     id?: string;
     onRender?: (element: HTMLElement) => void;
+    /** Lift the result out of its parent when it replaces all of the parent's text. */
+    replaceParent?: boolean;
   }[];
   engines?: Record<string, unknown>;
-  inserts?: Record<string, unknown>;
+  /** Entries in the rich text editor's insert menu. */
+  inserts?: Record<string, unknown>[];
 }
 
 /**

@@ -20,10 +20,13 @@ export interface ApplicationHeaderControlsEntry {
   icon: string;
   /** `name` was the v13 spelling and warns since v14. */
   label: string;
-  action: string;
+  /** The `data-action` to dispatch. An entry pushed by a hook may carry only `onClick`. */
+  action?: string;
   /** A boolean, or a function called with the application as `this`. */
   visible?: boolean | (() => boolean);
-  onClick?: (event: PointerEvent) => unknown;
+  onClick?: (event: PointerEvent, target?: HTMLElement) => unknown;
+  /** Who sees it, as a `CONST.DOCUMENT_OWNERSHIP_LEVELS` key or value. Document sheets only. */
+  ownership?: string | number;
 }
 
 export interface ApplicationWindowConfiguration {
@@ -68,11 +71,19 @@ export interface ApplicationConfiguration {
   [key: string]: unknown;
 }
 
+/** Changes to the window frame on one render. */
+export interface ApplicationWindowRenderOptions extends Partial<ApplicationWindowConfiguration> {
+  /** `true` moves the window into its own browser window, `false` brings it back. New in v14. */
+  detached?: boolean;
+  /** An open detached window to render into. New in v14. */
+  windowId?: string;
+}
+
 /** What `render()` and the render hooks are handed. */
 export interface ApplicationRenderOptions {
   force?: boolean;
   position?: Partial<ApplicationPosition>;
-  window?: Partial<ApplicationWindowConfiguration>;
+  window?: ApplicationWindowRenderOptions;
   /** Render only these parts. */
   parts?: string[];
   isFirstRender?: boolean;

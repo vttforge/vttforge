@@ -166,7 +166,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     ActiveEffect: {
       ...doc('ActiveEffect'),
       changeTypes: {},
-      phases: ['initial', 'final'],
+      phases: {},
       expiryEvents: {},
       expiryAction: 'update',
     },
