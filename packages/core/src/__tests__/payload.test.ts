@@ -100,6 +100,13 @@ describe('payloadParser', () => {
     );
   });
 
+  it('fills the initial of a key missing inside a nested object', () => {
+    const parse = payloadParser('damage', (() => ({
+      roll: new FakeSchema(damage() as never),
+    })) as unknown as PayloadSchema);
+    expect<unknown>(parse({ roll: { amount: 5 } })).toEqual({ roll: { amount: 5, times: 1 } });
+  });
+
   it('checks again after cleaning, which empties a string of spaces', () => {
     class FakeText extends FakeNumber {
       override clean(value: unknown) {

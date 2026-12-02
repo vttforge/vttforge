@@ -37,7 +37,10 @@ interface Failure {
 
 /** The parts of a Foundry field this stands on. */
 interface RuntimeField {
+  /** What a SchemaField holds. */
   readonly fields?: Record<string, RuntimeField>;
+  /** What an ArrayField holds. */
+  readonly element?: RuntimeField;
   getInitialValue(source: Record<string, unknown>): unknown;
   clean(value: unknown, options?: Record<string, unknown>): unknown;
   validate(value: unknown, options?: Record<string, unknown>): Failure | undefined;
@@ -98,6 +101,18 @@ function instructionKey(value: unknown): string | undefined {
   return undefined;
 }
 
+/** Give every missing key its field's initial value, in nested objects and lists too. */
+function fillInitial(field: RuntimeField, value: unknown): void {
+  if (Array.isArray(value) && field.element) {
+    for (const entry of value) fillInitial(field.element, entry);
+  } else if (field.fields && isPlainObject(value)) {
+    for (const [key, child] of Object.entries(field.fields)) {
+      if (value[key] === undefined) value[key] = child.getInitialValue(value);
+      else fillInitial(child, value[key]);
+    }
+  }
+}
+
 function assertValid(name: string, field: RuntimeField, value: unknown): void {
   const failure = field.validate(value);
   if (!failure) return;
@@ -134,9 +149,7 @@ export function payloadParser<S extends Record<string, FieldInstance>>(
     // A copy, because cleaning writes into what it is given and on the sender's
     // own client that is the caller's object.
     const given: Record<string, unknown> = structuredClone(payload ?? {});
-    for (const [key, child] of Object.entries(field.fields ?? {})) {
-      if (given[key] === undefined) given[key] = child.getInitialValue(given);
-    }
+    fillInitial(field, given);
     assertValid(name, field, given);
     // Cleaning drops the keys nobody declared and trims strings. A string of
     // spaces is empty after that, so the result is checked too.
