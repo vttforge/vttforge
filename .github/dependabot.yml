@@ -33,6 +33,13 @@ updates:
       # Re-evaluate when typedoc's peer range includes 7.x.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # @viteplus/versions 3 puts the version in the address of every page:
+      # /docs/guide/sheets becomes /docs/v0.17/guide/sheets. The READMEs on npm
+      # link to the current addresses. Its redirect lives in 404.html, and
+      # GitHub Pages only serves the one at the site root, not /docs/404.html.
+      # Re-evaluate when the docs freeze their first version under archive/.
+      - dependency-name: '@viteplus/versions'
+        update-types: ['version-update:semver-major']
 
   # GitHub Actions versions
   - package-ecosystem: github-actions
