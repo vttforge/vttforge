@@ -17,6 +17,7 @@ bun --filter @vttforge-e2e/foundry test:e2e
 | System registration | `registerSystem` put the data models, the initiative formula, the settings and the Active Effect flag where Foundry reads them |
 | Sheet keys | Foundry files each sheet under `vttforge-example.<id>`, the key it writes onto every document. That is why `sheets` takes an `id`, and a mock cannot prove it |
 | Sheet render | A character sheet draws its four tabs, six abilities and an inventory row, and `prepareDerivedData` produced the numbers on it |
+| Drag and drop | A drop on a sheet adds the item once, and an item dragged off one sheet lands on another. The sheet's own listener and Foundry's both see the event, so a stub cannot prove it |
 | Module sub-types | Foundry files the module's `note` type as `vttforge-example-module.note`, never as `note`, with its sheet, its enricher and its API |
 
 Any console error naming VTTForge fails the run.
