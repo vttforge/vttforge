@@ -39,7 +39,7 @@
   "scripts": {
     "build": "node build-tokens.mjs",
     "typecheck": "echo 'styles is CSS-only \u2014 no typecheck'",
-    "test": "echo 'styles has no tests yet'",
+    "test": "bun test",
     "publint": "publint",
     "attw": "echo 'styles is CSS-only \u2014 no types'"
   },

@@ -1,27 +1,32 @@
 /**
  * Style Dictionary 4 config for @vttforge/styles.
  *
- * Reads tokens.json (W3C DTCG format) and emits dist/tokens.css with three
- * selector blocks inside @layer vttforge.tokens:
+ * Reads tokens.json (W3C DTCG format) and emits dist/tokens.css inside
+ * @layer vttforge.tokens:
  *
  *   :root                  — Forge default (dark, warm, ember accent)
  *   [data-theme="light"]   — Forge light overrides (color.light-mode group)
- *   [data-theme="foundry"] — Opt-in mapping to Foundry Theme V2 vars
+ *   .theme-light, .theme-dark, [data-theme="foundry"]
+ *                          — Follow the theme Foundry marks on the page
  *
- * The Foundry block is a static mapping table here (not in tokens.json) so the
- * design source stays clean and the integration layer stays reviewable.
+ * The Foundry blocks come from the same color.light-mode group as the light
+ * block, so the light palette has one source. Only the list of Foundry
+ * variables below is hand-written.
  */
 
 import StyleDictionary from 'style-dictionary';
 
-const FOUNDRY_MAPPINGS = [
-  ['--vttf-text', 'var(--color-text-primary, oklch(0.965 0.008 80))'],
-  ['--vttf-text-muted', 'var(--color-text-secondary, oklch(0.745 0.012 70))'],
-  ['--vttf-bg', 'var(--color-bg-primary, oklch(0.165 0.012 50))'],
-  ['--vttf-bg-elevated', 'var(--color-bg-option, oklch(0.205 0.013 50))'],
-  ['--vttf-border', 'var(--color-border-light-primary, oklch(0.320 0.014 50))'],
-  ['--vttf-font-body', 'var(--font-primary, "Hanken Grotesk", system-ui, sans-serif)'],
-  ['--vttf-font-mono', 'var(--font-monospace, "JetBrains Mono", ui-monospace, monospace)'],
+// Foundry's own variables that carry a value on a sheet. Text and the two
+// font stacks come from Foundry; everything else comes from the Forge palette
+// that matches Foundry's theme (generated in the format below).
+const FOUNDRY_TEXT = [
+  ['text', '--color-text-primary'],
+  ['text-muted', '--color-text-secondary'],
+];
+
+const FOUNDRY_FONTS = [
+  ['--vttf-font-body', '--font-body'],
+  ['--vttf-font-mono', '--font-monospace'],
 ];
 
 const EXTRA_TOKENS = [
@@ -82,7 +87,7 @@ StyleDictionary.registerFormat({
     out.push(' * Token strategy:');
     out.push(' *   :root                  — Forge default (dark, warm, ember accent)');
     out.push(' *   [data-theme="light"]   — Forge light overrides');
-    out.push(' *   [data-theme="foundry"] — Opt-in mapping to Foundry Theme V2');
+    out.push(' *   [data-theme="foundry"] — Follows the theme Foundry marks on the page');
     out.push(' */');
     out.push('');
     out.push('@layer vttforge.tokens {');
@@ -104,9 +109,36 @@ StyleDictionary.registerFormat({
     out.push('  }');
     out.push('');
 
+    // Foundry marks its theme with .theme-light or .theme-dark on the body and
+    // on each themed application. Each marker sets one private variable per
+    // light token: the light value under .theme-light, the guaranteed-invalid
+    // value under .theme-dark. A custom property inherits, so the nearest
+    // marker above an element decides, and var() falls back to the dark value
+    // when no marker sets it.
+    const cssOf = (t) => cssValue(tokenValue(t), tokenType(t));
+    const darkOf = new Map(root.map((t) => [cssVarName(t.path), cssOf(t)]));
+    const foundryVar = (t) => `--vttf-foundry-${cssVarName(t.path).slice('--vttf-'.length)}`;
+    const foundryText = new Map(FOUNDRY_TEXT);
+
+    out.push('  .theme-light {');
+    for (const t of light) out.push(`    ${foundryVar(t)}: ${cssOf(t)};`);
+    out.push('  }');
+    out.push('');
+
+    out.push('  .theme-dark {');
+    for (const t of light) out.push(`    ${foundryVar(t)}: initial;`);
+    out.push('  }');
+    out.push('');
+
     out.push('  [data-theme="foundry"] {');
-    for (const [name, val] of FOUNDRY_MAPPINGS) {
-      out.push(`    ${name}: ${val};`);
+    for (const t of light) {
+      const name = cssVarName(t.path);
+      const own = `var(${foundryVar(t)}, ${darkOf.get(name)})`;
+      const foundryName = foundryText.get(name.slice('--vttf-'.length));
+      out.push(`    ${name}: ${foundryName ? `var(${foundryName}, ${own})` : own};`);
+    }
+    for (const [name, foundryName] of FOUNDRY_FONTS) {
+      out.push(`    ${name}: var(${foundryName}, ${darkOf.get(name)});`);
     }
     out.push('  }');
 

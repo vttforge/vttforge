@@ -13,6 +13,7 @@
  */
 
 import type { DocumentConfig, FoundryConfig } from '@vttforge/types';
+import { mergeObject } from './merge-object.js';
 
 /** A Foundry document, as much of one as a unit test needs. */
 export interface MockDocument {
@@ -32,6 +33,8 @@ export interface MockDocument {
 
 export interface MockDocumentOptions {
   id?: string;
+  /** Foundry's own key. `create` and `createDocuments` read it only with `keepId`. */
+  _id?: string;
   name?: string;
   type?: string;
   // biome-ignore lint/suspicious/noExplicitAny: mirrors MockDocument.system
@@ -39,41 +42,12 @@ export interface MockDocumentOptions {
   flags?: Record<string, Record<string, unknown>>;
 }
 
+/** The second argument of `create` and `createDocuments`. */
+interface CreateOperation {
+  keepId?: boolean;
+}
+
 let nextId = 0;
-
-/** `{'system.hp.value': 3}` → `{system: {hp: {value: 3}}}`. */
-function expand(flat: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [path, value] of Object.entries(flat)) {
-    const parts = path.split('.');
-    const last = parts.pop();
-    if (!last) continue;
-    let target = out;
-    for (const part of parts) {
-      target[part] ??= {};
-      target = target[part] as Record<string, unknown>;
-    }
-    target[last] = value;
-  }
-  return out;
-}
-
-/** Deep-merge, the way a document update behaves. Arrays replace wholesale. */
-function merge(target: Record<string, unknown>, source: Record<string, unknown>): void {
-  for (const [key, value] of Object.entries(source)) {
-    const isPlain =
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      Object.getPrototypeOf(value) === Object.prototype;
-    if (isPlain) {
-      if (typeof target[key] !== 'object' || target[key] === null) target[key] = {};
-      merge(target[key] as Record<string, unknown>, value as Record<string, unknown>);
-    } else {
-      target[key] = value;
-    }
-  }
-}
 
 function createMockDocument(kind: string, options: MockDocumentOptions = {}): MockDocument {
   nextId += 1;
@@ -109,10 +83,11 @@ function createMockDocument(kind: string, options: MockDocumentOptions = {}): Mo
      * loses data.
      *
      * Dotted keys are expanded first, because that is how updates arrive.
+     * `_del` and `_replace(value)` are applied, as in Foundry.
      */
     update: async (delta) => {
       updates.push(delta);
-      merge(doc as unknown as Record<string, unknown>, expand(delta));
+      mergeObject(doc, delta, { applyOperators: true });
       return doc;
     },
   };
@@ -145,16 +120,63 @@ export function createMockItem(options: MockDocumentOptions = {}): MockDocument 
  * ```
  */
 export function createMockConfig(overrides: Partial<FoundryConfig> = {}): FoundryConfig {
+  // One mock environment per call: the ids taken, per document class. A fresh
+  // call starts empty, so one test never sees another's documents.
+  const taken = new Map<string, Set<string>>();
+  const worldCollection: Record<string, string> = { Actor: 'actors', Item: 'items' };
+
+  // The whole request is checked before any id is registered, so a refused
+  // call creates nothing, as in Foundry.
+  const make = (
+    kind: string,
+    entries: readonly Record<string, unknown>[],
+    operation: CreateOperation,
+  ) => {
+    const ids = taken.get(kind) ?? new Set<string>();
+    taken.set(kind, ids);
+    const worlds = (
+      globalThis as unknown as { game?: Record<string, { has?(id: string): boolean }> }
+    ).game;
+    const world = worlds?.[worldCollection[kind] ?? ''];
+    // Foundry reads `_id` only with `keepId`. Without it a new id is made.
+    const wanted = entries.map((entry) =>
+      operation.keepId ? (entry._id as string | undefined) : undefined,
+    );
+    const seen = new Set<string>();
+    for (const id of wanted) {
+      if (id === undefined) continue;
+      if (seen.has(id)) {
+        throw new Error(`The _id [${id}] is duplicated within the ${kind} creation request`);
+      }
+      seen.add(id);
+      if (ids.has(id) || world?.has?.(id)) {
+        throw new Error(`The _id [${id}] already exists within the ${kind} collection`);
+      }
+    }
+    return entries.map(({ _id, ...fields }, index) => {
+      const document = createMockDocument(kind, {
+        ...fields,
+        id: wanted[index],
+      } as MockDocumentOptions);
+      ids.add(document.id);
+      return document;
+    });
+  };
+
   const doc = (kind: string): DocumentConfig => ({
     // biome-ignore lint/complexity/noStaticOnlyClass: documentClass has to be a constructor, and the document writes live on the class
     documentClass: class MockDocumentClass {
-      static async create(data: Record<string, unknown>): Promise<MockDocument> {
-        return createMockDocument(kind, data as MockDocumentOptions);
+      static async create(
+        data: Record<string, unknown>,
+        operation: CreateOperation = {},
+      ): Promise<MockDocument> {
+        return (make(kind, [data], operation) as [MockDocument])[0];
       }
       static async createDocuments(
         data: readonly Record<string, unknown>[],
+        operation: CreateOperation = {},
       ): Promise<MockDocument[]> {
-        return data.map((entry) => createMockDocument(kind, entry as MockDocumentOptions));
+        return make(kind, data, operation);
       }
     },
     dataModels: {},
@@ -172,7 +194,16 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     },
     Combat: { ...doc('Combat'), initiative: { formula: null } },
     Combatant: doc('Combatant'),
-    ChatMessage: { ...doc('ChatMessage'), modes: {} },
+    ChatMessage: {
+      ...doc('ChatMessage'),
+      modes: {
+        public: { label: 'CHAT.MODES.public', icon: 'fa-solid fa-globe' },
+        gm: { label: 'CHAT.MODES.gm', icon: 'fa-solid fa-user-secret' },
+        blind: { label: 'CHAT.MODES.blind', icon: 'fa-solid fa-eye-slash' },
+        self: { label: 'CHAT.MODES.self', icon: 'fa-solid fa-user' },
+        ic: { label: 'CHAT.MODES.ic', icon: 'fa-solid fa-hat-wizard' },
+      },
+    },
     JournalEntry: doc('JournalEntry'),
     JournalEntryPage: doc('JournalEntryPage'),
     Scene: doc('Scene'),
@@ -190,7 +221,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
       randomUniform: Math.random,
       parser: class MockParser {},
     },
-    TextEditor: { enrichers: [] },
+    TextEditor: { enrichers: [], inserts: [] },
     statusEffects: {},
     specialStatusEffects: {},
     queries: {},

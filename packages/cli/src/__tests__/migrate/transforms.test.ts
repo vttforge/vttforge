@@ -103,6 +103,50 @@ describe('roll mode', () => {
   });
 });
 
+describe('roll mode inside messageOptions', () => {
+  // `rollInitiative` ignores `messageOptions.messageMode`, so a rename there
+  // makes a GM-only roll public.
+  const kept = {
+    inline: "combat.rollInitiative(ids, { messageOptions: { rollMode: 'gmroll' } });\n",
+    'an optional call':
+      "combat.rollInitiative?.(ids, { messageOptions: { rollMode: 'gmroll' } });\n",
+    'comments between the keys':
+      "combat.rollInitiative(ids, {\n  formula: '1d20', // f\n  messageOptions: /* m */ {\n    flavor: 'x', // rollMode: no\n    rollMode: 'blindroll', // d\n  },\n});\n",
+    'an expression': 'combat.rollInitiative(ids, { messageOptions: { rollMode: chosen } });\n',
+    shorthand: 'combat.rollInitiative(ids, { messageOptions: { rollMode } });\n',
+    'a conditional': "f({ messageOptions: secret ? { rollMode: 'gmroll' } : {} });\n",
+    'options in a variable':
+      "const opts = { messageOptions: { rollMode: 'gmroll' } };\ncombat.rollInitiative(ids, opts);\n",
+    'a messageOptions variable':
+      "const messageOptions = { rollMode: 'gmroll' };\ncombat.rollInitiative(ids, { messageOptions });\n",
+    'a typed variable under another name':
+      "const mo: Options = { rollMode: 'gmroll' };\ncombat.rollInitiative(ids, { messageOptions: mo });\n",
+  };
+  for (const [shape, source] of Object.entries(kept)) {
+    it(`leaves ${shape} alone, with a note`, () => {
+      const r = rollMode(source);
+      expect(r.output).toBe(source);
+      expect(r.notes).toHaveLength(1);
+      expect(r.changes).toEqual([]);
+    });
+  }
+
+  it('still renames rollMode elsewhere in the same file', () => {
+    const r = rollMode(
+      "combat.rollInitiative(ids, { messageOptions: { rollMode: 'gmroll' } });\nroll.toMessage({}, { rollMode: 'gmroll' });\n",
+    );
+    expect(r.output).toBe(
+      "combat.rollInitiative(ids, { messageOptions: { rollMode: 'gmroll' } });\nroll.toMessage({}, { messageMode: 'gm' });\n",
+    );
+  });
+
+  it('says nothing about an override of rollInitiative', () => {
+    const source =
+      'async rollInitiative(ids, options = {}) { return super.rollInitiative(ids, { ...options }); }\n';
+    expect(rollMode(source)).toEqual({ output: source, changes: [], notes: [] });
+  });
+});
+
 describe('context menu keys', () => {
   it('renames the keys of an entry and notes the new callback shape', () => {
     const src = `options.push({
@@ -193,6 +237,13 @@ describe('status effects and effect modes', () => {
     expect(r.output).toBe(
       'for (const effect of [\n  { id: "a" },\n  { id: "b" },\n]) CONFIG.statusEffects[effect.id] = effect;\nif (CONFIG.statusEffects === x) {}\n',
     );
+  });
+
+  it('notes that core conditions stay and dropped ones need deleting by id', () => {
+    const r = statusEffectsAssignment('CONFIG.statusEffects = [{ id: "a" }];\n');
+    expect(r.notes).toHaveLength(1);
+    expect(r.notes[0]?.message).toContain('delete CONFIG.statusEffects.<id>');
+    expect(r.notes[0]?.message).toContain('core conditions');
   });
 
   it('turns numeric modes into string types and notes system.changes', () => {
