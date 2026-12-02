@@ -37,7 +37,7 @@ scripts/
 ├── enricher.mjs                  ← @Note[id]
 └── main.mjs                      ← registerModule entry
 templates/item/note-sheet.hbs
-tests/boot.test.mjs               ← happy-dom smoke: mocks Foundry, boots main.mjs
+tests/boot.test.mjs               ← boot test: mocks Foundry, boots main.mjs
 styles/main.css
 lang/en.json
 module.json
