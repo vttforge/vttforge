@@ -62,7 +62,7 @@ templates/
 └── item/gear-sheet.hbs           ← details/description
 
 tests/
-└── boot.test.mjs                 ← happy-dom smoke: mocks Foundry, boots main.mjs
+└── boot.test.mjs                 ← boot test: mocks Foundry, boots main.mjs
 
 styles/example.css                ← @import '@vttforge/styles' + per-system rules
 lang/en.json                      ← localisation strings (incl. TYPES.Actor.*, TYPES.Item.*)
