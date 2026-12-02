@@ -118,13 +118,23 @@ export function toggleModeControl(): {
   };
 }
 
-/** Give the toggle control the label and icon for where it leads. */
+/**
+ * Give the toggle control the label and icon for where it leads, and keep one.
+ *
+ * Foundry joins the `window.controls` of every class in the chain. A sheet that
+ * merges `super.DEFAULT_OPTIONS` into its own already carries the base's
+ * toggle, so the joined list holds it once per class.
+ */
 export function decorateHeaderControls<T extends { action?: string }>(
   sheet: object,
   controls: readonly T[],
 ): T[] {
   const config = modesConfig(sheet);
-  return controls.map((control) => {
+  const first = controls.findIndex((control) => control.action === TOGGLE_MODE_ACTION);
+  const unique = controls.filter(
+    (control, index) => control.action !== TOGGLE_MODE_ACTION || index === first,
+  );
+  return unique.map((control) => {
     if (control.action !== TOGGLE_MODE_ACTION || !config) return control;
     const toPlay = currentMode(sheet) === 'edit';
     return {

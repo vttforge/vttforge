@@ -155,6 +155,28 @@ describe('a sheet with static MODES', () => {
     expect(control().visible.call(sheet)).toBe(false);
   });
 
+  it('shows one toggle when a subclass merged the base options into its own', () => {
+    const Hero = hero();
+    const sheet = new Hero();
+    stub(sheet, { element: sheetElement(), isEditable: true });
+    // Foundry joins the controls of every class in the chain. The subclass's
+    // list already holds the base's toggle, so the joined one holds two.
+    const proto = FakeSheetV2.prototype;
+    const original = proto._getHeaderControls;
+    proto._getHeaderControls = function (this: FakeSheetV2) {
+      const own = original.call(this);
+      return [...own, { action: 'configureSheet' }, ...own];
+    };
+    try {
+      const actions = (sheet._getHeaderControls() as Array<{ action?: string }>).map(
+        (control) => control.action,
+      );
+      expect(actions).toEqual([TOGGLE_MODE_ACTION, 'configureSheet']);
+    } finally {
+      proto._getHeaderControls = original;
+    }
+  });
+
   it('dispatches the header control through the action handler', async () => {
     const Hero = hero();
     const sheet = new Hero();

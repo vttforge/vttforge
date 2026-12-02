@@ -21,6 +21,9 @@ class FakeActorSheetV2 {
   _onRender(_context: unknown, _options: unknown): void {
     /* foundry super */
   }
+  async _onDragStart(_event: DragEvent): Promise<void> {
+    /* foundry super serialises the item or effect */
+  }
   async _onDrop(_event: DragEvent): Promise<void> {
     /* foundry super dispatcher */
   }
@@ -292,39 +295,42 @@ describe('BaseActorSheet — DRAG_DROP wiring in _onRender', () => {
   });
 });
 
-describe('BaseActorSheet — default _onDragStart', () => {
-  it('serializes the item identified by data-item-id', () => {
-    const Sub = BaseActorSheet();
-    const instance = new Sub();
-    stub(instance, {
-      document: {
-        items: { get: (id: string) => ({ uuid: `Item.${id}` }) },
-      },
-    });
-    const setData = vi.fn();
-    const target = document.createElement('li');
-    target.dataset.itemId = 'abc';
-    const event = {
-      currentTarget: target,
-      dataTransfer: { setData },
-    } as unknown as DragEvent;
-    instance._onDragStart(event);
-    expect(setData).toHaveBeenCalledWith(
-      'application/json',
-      JSON.stringify({ type: 'Item', uuid: 'Item.abc' }),
-    );
+describe('BaseActorSheet — drags and drops go through Foundry once', () => {
+  it("leaves _onDragStart to Foundry, which writes the format Foundry's drops read", async () => {
+    const dragStart = vi.fn(async () => undefined);
+    const original = FakeActorSheetV2.prototype._onDragStart;
+    FakeActorSheetV2.prototype._onDragStart = dragStart;
+    try {
+      const Base = BaseActorSheet();
+      class Sheet extends Base {
+        static override DRAG_DROP: ReadonlyArray<DragDropConfig> = [{ dragSelector: '.item' }];
+      }
+      const instance = new Sheet();
+      stub(instance, { element: document.createElement('div'), isEditable: true });
+      await instance._onRender({}, {});
+      const callbacks = dragDropBinds[0]?.config.callbacks as { dragstart: (e: unknown) => void };
+      callbacks.dragstart('event');
+      expect(dragStart).toHaveBeenCalledWith('event');
+    } finally {
+      FakeActorSheetV2.prototype._onDragStart = original;
+    }
   });
 
-  it('does nothing when the target has no data-item-id', () => {
-    const Sub = BaseActorSheet();
-    const instance = new Sub();
-    const setData = vi.fn();
-    const event = {
-      currentTarget: document.createElement('div'),
-      dataTransfer: { setData },
-    } as unknown as DragEvent;
-    instance._onDragStart(event);
-    expect(setData).not.toHaveBeenCalled();
+  it('stops a drop it handles from reaching the listener Foundry puts on the window', async () => {
+    const onDrop = vi.fn();
+    const Base = BaseActorSheet();
+    class Sheet extends Base {
+      static override DRAG_DROP: ReadonlyArray<DragDropConfig> = [{ dropSelector: '.body' }];
+      _onDrop = onDrop;
+    }
+    const instance = new Sheet();
+    stub(instance, { element: document.createElement('div'), isEditable: true });
+    await instance._onRender({}, {});
+    const callbacks = dragDropBinds[0]?.config.callbacks as { drop: (e: unknown) => void };
+    const event = { stopPropagation: vi.fn() };
+    callbacks.drop(event);
+    expect(onDrop).toHaveBeenCalledWith(event);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -347,6 +353,22 @@ describe('BaseActorSheet — typed drop dispatch', () => {
     const result = await instance._onDropItem(event, { uuid: 'Item.x' });
     expect(onDropItem).toHaveBeenCalledWith({ id: 'x', kind: 'item' }, event);
     expect(result).toBe('subclass-handled');
+  });
+
+  it('takes the document Foundry v14 passes, without resolving it again', async () => {
+    const fromUuid = vi.fn();
+    (globalThis as Record<string, unknown>).fromUuid = fromUuid;
+    const Base = BaseActorSheet();
+    const onDropItem = vi.fn().mockResolvedValue('handled');
+    class Sheet extends Base {
+      override onDropItem = onDropItem;
+    }
+    // A document dropped as data has no uuid. It still reaches the hook.
+    const item = { documentName: 'Item', name: 'Rope', uuid: null };
+    const event = {} as DragEvent;
+    expect(await new Sheet()._onDropItem(event, item as never)).toBe('handled');
+    expect(onDropItem).toHaveBeenCalledWith(item, event);
+    expect(fromUuid).not.toHaveBeenCalled();
   });
 
   it('falls through to super when the sugar returns undefined', async () => {

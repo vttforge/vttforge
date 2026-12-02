@@ -328,7 +328,8 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
         };
         return (await runOf(handler)(payload, context)) as T;
       }
-      const gm = g?.users?.find((user) => user.isGM === true && user.active === true);
+      const gm =
+        g?.users?.activeGM ?? g?.users?.find((user) => user.isGM === true && user.active === true);
       if (!gm?.query) {
         fail(
           'VTTF-0013',

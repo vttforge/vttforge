@@ -123,6 +123,16 @@ describe('syncKeywordJournal', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('leaves the write to the active GM when two are online', async () => {
+    const game = (globalThis as unknown as { game: Record<string, unknown> }).game;
+    game.user = { id: 'second', isGM: true };
+    game.users = { activeGM: { id: 'first' } };
+    expect(await syncKeywordJournal('my-system', KEYWORDS)).toBe('skipped');
+    expect(create).not.toHaveBeenCalled();
+    game.users = { activeGM: { id: 'second' } };
+    expect(await syncKeywordJournal('my-system', KEYWORDS)).toBe('created');
+  });
+
   it('creates the journal named after the package, flagged under its scope', async () => {
     expect(await syncKeywordJournal('my-system', KEYWORDS)).toBe('created');
     const data = (create.mock.calls[0] as [Record<string, unknown>])[0];

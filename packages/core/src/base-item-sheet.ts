@@ -16,6 +16,7 @@
 
 import type { DragDropConfig, SheetBaseCtor } from './base-actor-sheet.js';
 import { VTTFORGE_SHEET_CLASS } from './base-actor-sheet.js';
+import { handleDropOnce } from './drag-drop.js';
 import { VttfError } from './errors/registry.js';
 import type { ItemLike } from './foundry-base.js';
 import {
@@ -245,7 +246,7 @@ export function BaseItemSheet<
           },
           callbacks: {
             ...(typeof onDragStart === 'function' ? { dragstart: onDragStart.bind(this) } : {}),
-            ...(typeof onDrop === 'function' ? { drop: onDrop.bind(this) } : {}),
+            ...(typeof onDrop === 'function' ? { drop: handleDropOnce(this, onDrop) } : {}),
             ...(cfg.callbacks ?? {}),
           },
         }).bind(element);

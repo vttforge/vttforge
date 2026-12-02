@@ -20,6 +20,7 @@
  * `@Keyword[...]` resolves against whichever one knows the id.
  */
 
+import { isActiveGm } from './active-gm.js';
 import { VttfError } from './errors/registry.js';
 import type { EnricherRegistration } from './register-enrichers.js';
 import { escapeHtml, localize } from './text.js';
@@ -169,7 +170,8 @@ function isOurs(
 
 /**
  * Create the keywords journal, or rewrite its page when the content changed.
- * Runs on the GM's client only; other clients return at once.
+ * Runs on the active GM's client only; other clients return at once, so two
+ * GMs loading a world together do not create two journals.
  *
  * The journal and its page are found by a flag under the package's scope, not
  * by name or position, so the GM can rename the journal and add pages of
@@ -181,7 +183,7 @@ export async function syncKeywordJournal(
   name?: string,
 ): Promise<'created' | 'updated' | 'unchanged' | 'skipped'> {
   const current = game();
-  if (!current?.user?.isGM) return 'skipped';
+  if (!current || !isActiveGm(current)) return 'skipped';
   const content = keywordJournalContent(keywords);
   const pageName = name ?? `${packageTitle(packageId)} keywords`;
 

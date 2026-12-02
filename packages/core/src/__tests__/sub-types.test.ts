@@ -74,6 +74,32 @@ describe('finding what a module would strand', () => {
     expect(found.map((entry) => entry.id)).toEqual(['a', 'd']);
   });
 
+  it('finds the items that actors and unlinked tokens carry, each of them once', () => {
+    const list = (...docs: MockedDoc[]) => ({
+      filter: (fn: (d: MockedDoc) => boolean) => docs.filter(fn),
+    });
+    const onActor = doc('on-actor', 'my-module.note');
+    const onToken = doc('on-token', 'my-module.note');
+    items = [doc('in-sidebar', 'my-module.note')];
+    actors = [Object.assign(doc('hero', 'character'), { items: list(onActor) })];
+    (globalThis as unknown as { game: Record<string, unknown> }).game.scenes = [
+      {
+        tokens: [
+          // Linked: its actor is the one in the sidebar.
+          { actorLink: true, actor: { items: list(onActor) } },
+          // Unlinked: it lists what it inherits next to what is its own.
+          {
+            actorLink: false,
+            actor: { items: list(onActor, onToken) },
+            delta: { items: { manages: (id: string) => id === 'on-token' } },
+          },
+        ],
+      },
+    ];
+    const found = subTypeDocuments({ id: 'my-module', document: 'Item', type: 'note' });
+    expect(found.map((entry) => entry.id)).toEqual(['in-sidebar', 'on-actor', 'on-token']);
+  });
+
   it('reads the right collection, and an empty world is not an error', () => {
     actors = [doc('a', 'my-module.vehicle')];
     expect(subTypeDocuments({ id: 'my-module', document: 'Actor', type: 'vehicle' })).toHaveLength(

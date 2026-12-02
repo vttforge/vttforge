@@ -4,8 +4,9 @@
  * Replaces the copy-pasted "schemaVersion setting + Hooks.once('ready') +
  * isNewerVersion compare + sequential await" pattern that every system
  * eventually grows on its own. The runner owns no hooks: call
- * `register()` from your `init` hook and `run()` from your `ready` hook
- * (gated by `game.user.isGM`).
+ * `register()` from your `init` hook and `run()` from your `ready` hook.
+ * `run()` does its work on the active Gamemaster's client and returns at once
+ * on every other.
  *
  * Versions are semver strings, compared with `foundry.utils.isNewerVersion`.
  * The data lives in a per-system world setting and lines up cleanly with
@@ -17,8 +18,9 @@
  * retry on the next world load picks up exactly where it failed.
  */
 
+import { isActiveGm } from '../active-gm.js';
 import { VttfError } from '../errors/registry.js';
-import type { GameSettingsApi } from '../foundry-globals.js';
+import type { Game, GameSettingsApi } from '../foundry-globals.js';
 import type {
   Migration,
   MigrationLogger,
@@ -151,10 +153,7 @@ function assertAscending(
  * registerSystem({
  *   id: 'my-system',
  *   onAfterInit: () => migrations.register(),
- *   onReady: async () => {
- *     if (!game.user.isGM) return;
- *     await migrations.run();
- *   },
+ *   onReady: () => migrations.run(),
  * });
  * ```
  */
@@ -191,6 +190,10 @@ export function createMigrationRunner(options: MigrationRunnerOptions): Migratio
 
     async run(): Promise<ReadonlyArray<string>> {
       if (options.migrations.length === 0) return [];
+      // Two Gamemasters online would otherwise rewrite the same world at once.
+      // No `game.user` means no Foundry: a test, or an adapter was passed in.
+      const game = (globalThis as { game?: Game }).game;
+      if (game?.user && !isActiveGm(game)) return [];
 
       const settings = settingsOverride ?? resolveSettings();
       const logger = loggerOverride ?? resolveLogger();
@@ -212,6 +215,14 @@ export function createMigrationRunner(options: MigrationRunnerOptions): Migratio
 
       const pending = options.migrations.filter((m) => isNewer(m.version, current));
       if (pending.length === 0) return [];
+
+      if (
+        options.confirm &&
+        (await options.confirm({ from: current, to: target, pending })) !== true
+      ) {
+        logger.warn(`${packageId} | Migration to ${target} was not confirmed. Nothing changed.`);
+        return [];
+      }
 
       const ran: string[] = [];
       let lastApplied = current;
