@@ -21,6 +21,7 @@ export {
   type MockFoundry,
   type MockFoundryOptions,
   type MockModuleOptions,
+  type MockUserOptions,
   type MockWorldDocument,
   type RecordedEnricher,
   type RecordedHook,
