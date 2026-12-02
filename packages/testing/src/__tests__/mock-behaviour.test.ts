@@ -260,6 +260,14 @@ describe('game.users', () => {
     );
   });
 
+  it('hands out the current user itself, so an identity check works', () => {
+    mock = withMockFoundry({ users: [{ id: 'user000000000001', isGM: true }, { id: 'p1' }] });
+    const users = game.users as unknown as { activeGM: unknown; get(id: string): unknown };
+    expect(users.activeGM).toBe(game.user);
+    expect(users.get('user000000000001')).toBe(game.user);
+    expect(users.get('p1')).not.toBe(game.user);
+  });
+
   it('names the active GM, and null when there is none', () => {
     mock = withMockFoundry({
       user: { id: 'p1', isGM: false },

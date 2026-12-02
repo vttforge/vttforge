@@ -238,12 +238,17 @@ export type MockWorldDocument =
  * holds, and `get` on an id that is not there answers `undefined`, the same as
  * Foundry.
  */
-function mockDocuments(seed: readonly MockWorldDocument[] = []) {
+function mockDocuments(
+  seed: readonly MockWorldDocument[] = [],
+  /** An object to hand out itself, where the rest are copies. */
+  shared?: Record<string, unknown>,
+) {
   // The spread comes first: a document that names no id gets one, and one that
   // does keeps it. The other way round, `...document` would put an `undefined`
   // id straight back.
   const documents: Record<string, unknown>[] = seed.map((document, index) => {
     const fields = document as Record<string, unknown>;
+    if (shared !== undefined && fields.id === shared.id) return shared;
     return { ...fields, id: String(fields.id ?? `mock${index}`) };
   });
   const byId = new Map(documents.map((document) => [String(document.id), document]));
@@ -285,9 +290,15 @@ export interface MockUserOptions {
 }
 
 /** `game.users`: a collection that also names the active GM. */
-function mockUsers(seed: readonly MockUserOptions[]) {
-  const users = seed.map((user) => ({ name: user.id, isGM: false, active: true, ...user }));
-  const collection = mockDocuments(users);
+/**
+ * `game.users`. The current user's entry is `game.user` itself, because code
+ * asks `game.user === game.users.activeGM`.
+ */
+function mockUsers(seed: readonly MockUserOptions[], current: MockUserOptions) {
+  const collection = mockDocuments(
+    seed.map((user) => ({ name: user.id, isGM: false, active: true, ...user })),
+    current as unknown as Record<string, unknown>,
+  );
   return Object.defineProperty(collection, 'activeGM', {
     enumerable: true,
     get: () => collection.contents.find((user) => user.isGM && user.active) ?? null,
@@ -540,7 +551,7 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     // installed and switched on. Without this, anything that reads or writes
     // `game.modules.get(id)` sees nothing and reports a missing module.
     modules: mockModules(options.modules),
-    users: mockUsers(options.users ?? [user]),
+    users: mockUsers(options.users ?? [user], user),
     actors: mockDocuments(options.actors),
     items: mockDocuments(options.items),
     journal: mockDocuments(options.journal),

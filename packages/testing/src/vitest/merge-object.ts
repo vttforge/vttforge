@@ -99,20 +99,15 @@ function mergeInto(
   inserting: boolean,
 ): void {
   for (const [key, value] of Object.entries(source)) {
-    if (options.applyOperators) {
-      if (value instanceof ForcedDeletion) {
-        delete target[key];
-        continue;
-      }
-      if (value instanceof ForcedReplacement) {
-        target[key] = cloneValue(value.value);
-        continue;
-      }
-    }
-
     if (!Object.hasOwn(target, key)) {
       const allowed = inserting || (depth === 0 ? options.insertKeys : options.insertValues);
-      if (allowed) assign(target, key, value, options, depth);
+      // Deleting a key that is not there leaves nothing behind.
+      if (allowed && !(value instanceof ForcedDeletion)) assign(target, key, value, options, depth);
+      continue;
+    }
+
+    if (value instanceof ForcedDeletion && options.applyOperators) {
+      if (options.overwrite) delete target[key];
       continue;
     }
 
@@ -139,6 +134,10 @@ function assign(
   options: Resolved,
   depth: number,
 ): void {
+  if (options.applyOperators && value instanceof ForcedReplacement) {
+    target[key] = cloneValue(value.value);
+    return;
+  }
   if (options.applyOperators && isPlainObject(value)) {
     const fresh: Record<string, unknown> = {};
     mergeInto(fresh, value, options, depth + 1, true);
