@@ -123,7 +123,7 @@ function rule005(filePath: string, content: string): RuleResult[] {
       severity: 'MEDIUM',
       filePath,
       line: cls.startLine,
-      message: `Class \`${cls.className}\` extends TypeDataModel directly but does not define prepareBaseData(). Active Effects apply between prepareBaseData and prepareDerivedData; without the hook, AE consumers see uninitialised fields.`,
+      message: `Class \`${cls.className}\` extends TypeDataModel directly but does not define prepareBaseData(). Active Effects apply in two phases. The \`initial\` phase runs between prepareBaseData and prepareDerivedData, and the \`final\` phase runs after prepareDerivedData. Without the hook, effects in the \`initial\` phase see uninitialised fields.`,
       remediation:
         'Add a no-op `prepareBaseData()` method (or extend `BaseTypeDataModel()` from `@vttforge/core`, which provides the stub).',
     });
@@ -181,9 +181,9 @@ function rule006(filePath: string, content: string): RuleResult[] {
       filePath,
       line: lineOf(content, /_addDataFieldMigrations\s*\(/),
       message:
-        'The plural `_addDataFieldMigrations` is not a real Foundry API. The canonical migration hook is a static `migrateData(source)` override that calls singular `super._addDataFieldMigration(source, oldKey, newKey, apply?)` for each rename. Instance overrides named `_addDataFieldMigrations` never run.',
+        'The plural `_addDataFieldMigrations` is not a real Foundry API. The canonical migration hook is a static `migrateData(source, options)` override that calls singular `super._addDataFieldMigration(source, oldKey, newKey, apply?)` for each rename. Instance overrides named `_addDataFieldMigrations` never run.',
       remediation:
-        'Replace the override with `static migrateData(source) { super._addDataFieldMigration(source, "oldKey", "newKey"); return super.migrateData(source); }`.',
+        'Replace the override with `static migrateData(source, options) { super._addDataFieldMigration(source, "oldKey", "newKey"); return super.migrateData(source, options); }`. It must end with `return super.migrateData(source, options)`.',
     },
   ];
 }
@@ -505,12 +505,10 @@ function buildSchemaPath(content: string, idx: number, fieldName: string): strin
 interface DeclaredFields {
   /**
    * Keyed `Doc.subtype` → declared htmlFields / filePathFields.
-   * Paths are stored AFTER stripping a leading `system.` prefix (Foundry
-   * convention puts TypeDataModel-driven manifests under `system.…`) so
-   * we can compare against source-side paths that don't include the
-   * `system.` root.
+   * Paths are relative to `system`, as the server reads them and as a schema
+   * spells them.
    */
-  perSubtype: Map<string, { html: Set<string>; filePath: Set<string> }>;
+  perSubtype: Map<string, SubtypeDeclaration>;
   /**
    * The manifest's own `id`. Modules declare subtypes under a bare key
    * (`vehicle`) but Foundry registers them prefixed (`my-module.vehicle`),
@@ -521,16 +519,24 @@ interface DeclaredFields {
   /** Union across every subtype; used as a fallback when class→subtype lookup fails. */
   globalHtml: Set<string>;
   globalFilePath: Set<string>;
+  /** Union of every subtype's `prefixed`. */
+  globalPrefixed: Map<string, string>;
 }
 
-/**
- * Foundry's manifest convention puts TypeDataModel-driven field paths
- * under the `system.` root (`system.biography`). Source-side rich-field
- * paths from `buildSchemaPath` don't include that prefix because they
- * start from `defineSchema()`'s returned object. Strip it for matching.
- */
-function normalizeDeclaredPath(path: string): string {
-  return path.startsWith('system.') ? path.slice('system.'.length) : path;
+interface SubtypeDeclaration {
+  html: Set<string>;
+  filePath: Set<string>;
+  /**
+   * Entries written with a leading `system.`, from `<bucket>:<bare path>` to the
+   * list that holds them. The server prefixes `system.` itself, so such an entry
+   * matches nothing. It is kept apart from `html` and `filePath` so it never
+   * counts as declared.
+   */
+  prefixed: Map<string, string>;
+}
+
+function emptyDeclaration(): SubtypeDeclaration {
+  return { html: new Set(), filePath: new Set(), prefixed: new Map() };
 }
 
 /**
@@ -550,12 +556,35 @@ function lookupSubtype(
   declared: DeclaredFields,
   doc: string,
   subtype: string,
-): { html: Set<string>; filePath: Set<string> } | undefined {
+): SubtypeDeclaration | undefined {
   const direct = declared.perSubtype.get(`${doc}.${subtype}`);
   if (direct) return direct;
   const prefix = declared.packageId ? `${declared.packageId}.` : null;
   if (!prefix || !subtype.startsWith(prefix)) return undefined;
   return declared.perSubtype.get(`${doc}.${subtype.slice(prefix.length)}`);
+}
+
+/** An entry written as `system.<path>`: the server prefixes it again. */
+function prefixedFinding(
+  filePath: string,
+  line: number,
+  sourcePath: string,
+  type: string,
+  where: string,
+): RuleResult {
+  const effect =
+    type === 'HTMLField'
+      ? `the HTML in \`${sourcePath}\` is stored unsanitized`
+      : `the file path in \`${sourcePath}\` is stored unchecked`;
+  return {
+    ruleId: 'VTTF-AUDIT-004',
+    title: `${type} declared with a \`system.\` prefix is not sanitized`,
+    severity: 'HIGH',
+    filePath,
+    line,
+    message: `${where} lists \`system.${sourcePath}\`. The server adds \`system.\` itself and reads \`system.system.${sourcePath}\`, which matches nothing, so ${effect}.`,
+    remediation: `Change \`system.${sourcePath}\` to \`${sourcePath}\` in ${where}.`,
+  };
 }
 
 /**
@@ -595,15 +624,31 @@ function rule004(
       });
       if (missing.length > 0) {
         const locations = missing.map((mapping) => `${mapping.doc}.${mapping.subtype}`).join(', ');
-        out.push({
-          ruleId: 'VTTF-AUDIT-004',
-          title: `${usage.type} not declared in manifest documentTypes`,
-          severity: 'MEDIUM',
-          filePath,
-          line: usage.line,
-          message: `\`${usage.enclosingClass}\` declares \`${sourcePath}\` as ${usage.type}, but documentTypes.${locations}.${declaredBucketName} does not list this path. The Foundry server only sanitises declared paths.`,
-          remediation: `Add \`${sourcePath}\` (or \`system.${sourcePath}\`) to documentTypes.${missing[0]?.doc}.${missing[0]?.subtype}.${declaredBucketName} in your manifest.`,
-        });
+        const wrong = missing.flatMap(
+          (mapping) =>
+            lookupSubtype(declared, mapping.doc, mapping.subtype)?.prefixed.get(
+              `${declaredBucketName}:${sourcePath}`,
+            ) ?? [],
+        );
+        out.push(
+          wrong.length > 0
+            ? prefixedFinding(
+                filePath,
+                usage.line,
+                sourcePath,
+                usage.type,
+                [...new Set(wrong)].join(' and '),
+              )
+            : {
+                ruleId: 'VTTF-AUDIT-004',
+                title: `${usage.type} not declared in manifest documentTypes`,
+                severity: 'MEDIUM',
+                filePath,
+                line: usage.line,
+                message: `\`${usage.enclosingClass}\` declares \`${sourcePath}\` as ${usage.type}, but documentTypes.${locations}.${declaredBucketName} does not list this path. The Foundry server only sanitises declared paths.`,
+                remediation: `Add \`${sourcePath}\` to documentTypes.${missing[0]?.doc}.${missing[0]?.subtype}.${declaredBucketName} in your manifest. Write it relative to \`system\`.`,
+              },
+        );
       }
       continue;
     }
@@ -615,6 +660,11 @@ function rule004(
     // shadow an undeclared `journal.bio`.
     const bucket = usage.type === 'HTMLField' ? declared.globalHtml : declared.globalFilePath;
     if (bucket.has(sourcePath)) continue;
+    const wrong = declared.globalPrefixed.get(`${declaredBucketName}:${sourcePath}`);
+    if (wrong) {
+      out.push(prefixedFinding(filePath, usage.line, sourcePath, usage.type, wrong));
+      continue;
+    }
     out.push({
       ruleId: 'VTTF-AUDIT-004',
       title: `${usage.type} not declared in manifest documentTypes`,
@@ -622,7 +672,7 @@ function rule004(
       filePath,
       line: usage.line,
       message: `Schema declares \`${sourcePath}\` as ${usage.type}, but no documentTypes.<Doc>.<subtype>.${declaredBucketName} entry lists this path. The Foundry server only sanitises declared paths.`,
-      remediation: `Add \`${sourcePath}\` (or \`system.${sourcePath}\`) to documentTypes.<Doc>.<subtype>.${declaredBucketName} in your manifest.`,
+      remediation: `Add \`${sourcePath}\` to documentTypes.<Doc>.<subtype>.${declaredBucketName} in your manifest. Write it relative to \`system\`.`,
     });
   }
   return out;
@@ -918,9 +968,34 @@ async function collectDeclaredRichFields(cwd: string): Promise<{
   manifestRaw: string | null;
   manifestParsed: Record<string, unknown> | null;
 }> {
-  const perSubtype = new Map<string, { html: Set<string>; filePath: Set<string> }>();
+  const perSubtype = new Map<string, SubtypeDeclaration>();
   const globalHtml = new Set<string>();
   const globalFilePath = new Set<string>();
+  const globalPrefixed = new Map<string, string>();
+
+  const declarePaths = (
+    entry: SubtypeDeclaration,
+    source: Record<string, unknown>,
+    where: string,
+  ): void => {
+    const lists = [
+      ['htmlFields', declaredPaths(source.htmlFields), entry.html, globalHtml],
+      ['filePathFields', declaredPaths(source.filePathFields), entry.filePath, globalFilePath],
+    ] as const;
+    for (const [bucket, paths, own, all] of lists) {
+      for (const path of paths) {
+        if (path.startsWith('system.')) {
+          const key = `${bucket}:${path.slice('system.'.length)}`;
+          entry.prefixed.set(key, `${where}.${bucket}`);
+          globalPrefixed.set(key, `${where}.${bucket}`);
+        } else {
+          own.add(path);
+          all.add(path);
+        }
+      }
+    }
+  };
+
   let manifestPath: string | null = null;
   let manifestRaw: string | null = null;
   let manifestParsed: Record<string, unknown> | null = null;
@@ -957,29 +1032,8 @@ async function collectDeclaredRichFields(cwd: string): Promise<{
         if (!subtype || typeof subtype !== 'object' || Array.isArray(subtype)) continue;
         const sub = subtype as Record<string, unknown>;
         const key = `${docName}.${subName}`;
-        const entry = perSubtype.get(key) ?? {
-          html: new Set<string>(),
-          filePath: new Set<string>(),
-        };
-        if (Array.isArray(sub.htmlFields)) {
-          for (const e of sub.htmlFields) {
-            if (typeof e === 'string') {
-              const normalized = normalizeDeclaredPath(e);
-              entry.html.add(normalized);
-              globalHtml.add(normalized);
-            }
-          }
-        }
-        // `filePathFields` is an object, not an array: its KEYS are the
-        // field paths and each value lists the file categories allowed
-        // there. `htmlFields` above really is a flat array; the two
-        // differ, and reading both as arrays drops every correctly
-        // declared path.
-        for (const declaredPath of declaredFilePathKeys(sub.filePathFields)) {
-          const normalized = normalizeDeclaredPath(declaredPath);
-          entry.filePath.add(normalized);
-          globalFilePath.add(normalized);
-        }
+        const entry = perSubtype.get(key) ?? emptyDeclaration();
+        declarePaths(entry, sub, `documentTypes.${key}`);
         perSubtype.set(key, entry);
       }
     }
@@ -999,38 +1053,20 @@ async function collectDeclaredRichFields(cwd: string): Promise<{
     if (template && typeof template === 'object' && !Array.isArray(template)) {
       for (const [docName, doc] of Object.entries(template as Record<string, unknown>)) {
         if (!doc || typeof doc !== 'object' || Array.isArray(doc)) continue;
-        const { types, htmlFields, filePathFields } = doc as {
-          types?: unknown;
-          htmlFields?: unknown;
-          filePathFields?: unknown;
-        };
+        const { types } = doc as { types?: unknown };
         if (!Array.isArray(types)) continue;
-        const html = Array.isArray(htmlFields)
-          ? htmlFields.filter((e): e is string => typeof e === 'string').map(normalizeDeclaredPath)
-          : [];
-        const filePath = declaredFilePathKeys(filePathFields).map(normalizeDeclaredPath);
         for (const type of types) {
           if (typeof type !== 'string') continue;
           const key = `${docName}.${type}`;
-          const entry = perSubtype.get(key) ?? {
-            html: new Set<string>(),
-            filePath: new Set<string>(),
-          };
-          for (const path of html) {
-            entry.html.add(path);
-            globalHtml.add(path);
-          }
-          for (const path of filePath) {
-            entry.filePath.add(path);
-            globalFilePath.add(path);
-          }
+          const entry = perSubtype.get(key) ?? emptyDeclaration();
+          declarePaths(entry, doc as Record<string, unknown>, `template.json ${docName}`);
           perSubtype.set(key, entry);
         }
       }
     }
   }
   return {
-    declared: { perSubtype, packageId, globalHtml, globalFilePath },
+    declared: { perSubtype, packageId, globalHtml, globalFilePath, globalPrefixed },
     manifestPath,
     manifestRaw,
     manifestParsed,
@@ -1038,15 +1074,12 @@ async function collectDeclaredRichFields(cwd: string): Promise<{
 }
 
 /**
- * Read the declared file-path keys off one subtype's `filePathFields`.
- *
- * The manifest shape is an object keyed by field path, whose values name
- * the permitted file categories. Older hand-written manifests sometimes
- * carry a bare array instead; that shape does not validate, but reading it
- * costs nothing and avoids reporting a field as undeclared when the author
- * plainly declared it.
+ * The paths one list declares. `htmlFields` is an array. `filePathFields` is an
+ * object keyed by path, whose values name the allowed file categories; some
+ * hand-written manifests carry an array there, and reading it avoids reporting
+ * a field its author declared.
  */
-function declaredFilePathKeys(value: unknown): string[] {
+function declaredPaths(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.filter((e): e is string => typeof e === 'string');
   }

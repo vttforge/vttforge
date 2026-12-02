@@ -13,8 +13,8 @@ iterated `actor.effects` expecting the copies, iterate
 
 **Add `statusEffects` by id, on both `registerSystem` and
 `registerModule`.** v14 keys `CONFIG.statusEffects` by id, and assigning a
-whole array empties the collection first, which throws away every condition
-another package added earlier in `init`. So the SDK never assigns. Every entry
+whole array replaces the palette, which throws away every condition another
+package added earlier in `init`. So the SDK never assigns. Every entry
 needs a string `id`; an entry without one throws
 [VTTF-0008](/errors/VTTF-0008). A system entry whose id matches a core
 condition replaces it. A module prefixes its ids with its own id.
