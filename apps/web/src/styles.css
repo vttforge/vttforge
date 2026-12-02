@@ -603,7 +603,8 @@
     padding: var(--vttf-space-4);
     border-radius: var(--vttf-radius-md);
   }
-  /* The line from the previous dot to this one, at the height of the dots. */
+  /* The line from the previous dot to this one. A dot is 20px tall with its
+     border, so a 2px line starts 9px down to cross its centre. */
   .rm-step + .rm-step::before {
     content: "";
     position: absolute;
