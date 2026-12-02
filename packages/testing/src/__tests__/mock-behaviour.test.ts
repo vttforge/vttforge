@@ -126,7 +126,28 @@ describe('creating documents', () => {
     const Item = classOf(createMockConfig(), 'Item');
     await expect(
       Item.createDocuments([{ _id: 'abc' }, { _id: 'abc' }], { keepId: true }),
-    ).rejects.toThrow('already exists');
+    ).rejects.toThrow('duplicated within the Item creation request');
+  });
+
+  it('creates nothing when one entry of the batch is refused', async () => {
+    const Item = classOf(createMockConfig(), 'Item');
+    await expect(
+      Item.createDocuments([{ _id: 'abc' }, { _id: 'abc' }], { keepId: true }),
+    ).rejects.toThrow();
+    const again = await Item.create({ _id: 'abc' }, { keepId: true });
+    expect(again.id).toBe('abc');
+  });
+
+  it('counts ids already in the world as taken', async () => {
+    const mock = withMockFoundry({ items: [{ id: 'abc', name: 'Seed' }] });
+    try {
+      const Item = classOf(createMockConfig(), 'Item');
+      await expect(Item.create({ _id: 'abc' }, { keepId: true })).rejects.toThrow(
+        'already exists within the Item collection',
+      );
+    } finally {
+      mock.restore();
+    }
   });
 
   it('allows the same _id in another document class and in a new environment', async () => {
@@ -294,8 +315,62 @@ describe('game.users', () => {
     ]);
 
     mock.restore();
-    mock = withMockFoundry({ users: [{ id: 'p1', isGM: false }] });
+    mock = withMockFoundry({ user: { id: 'p1', isGM: false }, users: [{ id: 'p1', isGM: false }] });
     expect((game.users as unknown as { activeGM: unknown }).activeGM).toBeNull();
+  });
+});
+
+describe('game.users, roles and the current user', () => {
+  type Users = {
+    activeGM: { id: string } | null;
+    get(id: string): Record<string, unknown> | undefined;
+    size: number;
+  };
+  const users = () => game.users as unknown as Users;
+
+  it('picks the highest role, then the lowest id', () => {
+    mock = withMockFoundry({
+      user: { id: 'p1', isGM: false },
+      users: [
+        { id: 'z', isGM: true },
+        { id: 'b', isGM: true, role: 3 },
+        { id: 'a', isGM: true, role: 3 },
+      ],
+    });
+    expect(users().activeGM?.id).toBe('z');
+    mock.restore();
+    mock = withMockFoundry({
+      user: { id: 'p1', isGM: false },
+      users: [
+        { id: 'b', isGM: true },
+        { id: 'a', isGM: true },
+      ],
+    });
+    expect(users().activeGM?.id).toBe('a');
+  });
+
+  it('gives a GM role 4 and a player role 1', () => {
+    mock = withMockFoundry({ users: [{ id: 'p1' }] });
+    expect(users().get('p1')?.role).toBe(1);
+    expect((game.user as unknown as { role: number }).role).toBe(4);
+  });
+
+  it('adds the current user when the list leaves it out', () => {
+    mock = withMockFoundry({ user: { id: 'p1', isGM: false }, users: [{ id: 'gm1', isGM: true }] });
+    expect(users().size).toBe(2);
+    expect(users().get('p1') as unknown).toBe(game.user);
+  });
+
+  it('merges the list entry into game.user, and the user option wins', () => {
+    mock = withMockFoundry({ users: [{ id: 'user000000000001', isGM: false, name: 'Ann' }] });
+    expect(game.user?.isGM).toBe(false);
+    expect(game.user?.name).toBe('Ann');
+    mock.restore();
+    mock = withMockFoundry({
+      user: { id: 'p1', isGM: false },
+      users: [{ id: 'p1', isGM: true }],
+    });
+    expect(game.user?.isGM).toBe(false);
   });
 });
 
@@ -342,6 +417,121 @@ describe('settings', () => {
   });
 });
 
+describe('settings, the rest of what Foundry does', () => {
+  it('runs onChange only when the value changed', async () => {
+    mock = withMockFoundry();
+    let runs = 0;
+    game.settings.register('my-module', 'mode', {
+      scope: 'world',
+      type: String,
+      default: 'a',
+      onChange: () => {
+        runs += 1;
+      },
+    });
+    await game.settings.set('my-module', 'mode', 'a');
+    await game.settings.set('my-module', 'mode', 'b');
+    await game.settings.set('my-module', 'mode', 'b');
+    expect(runs).toBe(1);
+    await game.settings.set('my-module', 'mode', { x: [1] });
+    await game.settings.set('my-module', 'mode', { x: [1] });
+    expect(runs).toBe(2);
+  });
+
+  it('passes the value, the options and, for a world setting, the user id', async () => {
+    mock = withMockFoundry();
+    const calls: unknown[][] = [];
+    const onChange = (...args: unknown[]) => {
+      calls.push(args);
+    };
+    game.settings.register('my-module', 'w', {
+      scope: 'world',
+      type: String,
+      default: 'a',
+      onChange,
+    });
+    game.settings.register('my-module', 'c', {
+      scope: 'client',
+      type: String,
+      default: 'a',
+      onChange,
+    });
+    const set = game.settings.set as unknown as (...args: unknown[]) => Promise<unknown>;
+    await set('my-module', 'w', 'b', { render: false });
+    await set('my-module', 'c', 'b', { render: false });
+    expect(calls).toEqual([
+      ['b', { render: false }, game.user?.id],
+      ['b', { render: false }],
+    ]);
+  });
+
+  it('throws for a setting that was never registered', async () => {
+    mock = withMockFoundry();
+    await expect(game.settings.set('my-module', 'nope', 1)).rejects.toThrow(
+      '"my-module.nope" is not a registered game setting',
+    );
+  });
+});
+
+describe('Hooks.call and Hooks.callAll with a failing listener', () => {
+  it('logs the error and runs the next listener', () => {
+    mock = withMockFoundry();
+    const logged: unknown[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args);
+    };
+    try {
+      const calls: string[] = [];
+      Hooks.on('boom', () => {
+        throw new Error('bad');
+      });
+      Hooks.on('boom', () => {
+        calls.push('next');
+      });
+      expect(Hooks.call('boom')).toBe(true);
+      Hooks.callAll('boom');
+      expect(calls).toEqual(['next', 'next']);
+      expect(logged).toHaveLength(2);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('lets callHook throw, so a test sees the failure', () => {
+    mock = withMockFoundry();
+    Hooks.on('boom', () => {
+      throw new Error('bad');
+    });
+    expect(() => mock?.callHook('boom')).toThrow('bad');
+  });
+});
+
+describe('restore with globals already set', () => {
+  it('puts back an existing _del and _replace', () => {
+    scope._del = 'mine';
+    scope._replace = 'mine too';
+    try {
+      withMockFoundry().restore();
+      expect(scope._del).toBe('mine');
+      expect(scope._replace).toBe('mine too');
+    } finally {
+      delete scope._del;
+      delete scope._replace;
+    }
+  });
+});
+
+describe('mergeObject and null-prototype objects', () => {
+  it('merges into an object that has no prototype', () => {
+    mock = withMockFoundry();
+    const bare = Object.assign(Object.create(null), { a: 1 });
+    const original = { bare };
+    (utils().mergeObject as (...args: unknown[]) => unknown)(original, { bare: { b: 2 } });
+    expect({ ...original.bare }).toEqual({ a: 1, b: 2 });
+  });
+});
+
 describe('createMockConfig', () => {
   it('fills the members Foundry ships with content', () => {
     const config = createMockConfig() as unknown as {
@@ -353,6 +543,10 @@ describe('createMockConfig', () => {
     expect(config.ActiveEffect.phases).toEqual({});
     expect(config.TextEditor.inserts).toEqual([]);
     expect(Object.keys(config.ChatMessage.modes)).toEqual(['public', 'gm', 'blind', 'self', 'ic']);
+    expect(config.ChatMessage.modes.ic).toEqual({
+      label: 'CHAT.MODES.ic',
+      icon: 'fa-solid fa-hat-wizard',
+    });
     for (const mode of Object.values(config.ChatMessage.modes)) {
       expect(mode.label).toBeTruthy();
       expect(mode.icon).toBeTruthy();

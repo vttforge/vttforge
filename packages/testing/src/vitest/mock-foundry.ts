@@ -123,21 +123,44 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
   // One mock environment per call: the ids taken, per document class. A fresh
   // call starts empty, so one test never sees another's documents.
   const taken = new Map<string, Set<string>>();
+  const worldCollection: Record<string, string> = { Actor: 'actors', Item: 'items' };
 
-  const make = (kind: string, data: Record<string, unknown>, operation: CreateOperation) => {
+  // The whole request is checked before any id is registered, so a refused
+  // call creates nothing, as in Foundry.
+  const make = (
+    kind: string,
+    entries: readonly Record<string, unknown>[],
+    operation: CreateOperation,
+  ) => {
     const ids = taken.get(kind) ?? new Set<string>();
     taken.set(kind, ids);
-    const fields = { ...data } as MockDocumentOptions;
+    const worlds = (
+      globalThis as unknown as { game?: Record<string, { has?(id: string): boolean }> }
+    ).game;
+    const world = worlds?.[worldCollection[kind] ?? ''];
     // Foundry reads `_id` only with `keepId`. Without it a new id is made.
-    const wanted = operation.keepId ? (fields._id ?? fields.id) : undefined;
-    fields._id = undefined;
-    fields.id = wanted;
-    if (wanted !== undefined && ids.has(wanted)) {
-      throw new Error(`The _id [${wanted}] already exists within the ${kind} collection`);
+    const wanted = entries.map((entry) =>
+      operation.keepId ? ((entry._id ?? entry.id) as string | undefined) : undefined,
+    );
+    const seen = new Set<string>();
+    for (const id of wanted) {
+      if (id === undefined) continue;
+      if (seen.has(id)) {
+        throw new Error(`The _id [${id}] is duplicated within the ${kind} creation request`);
+      }
+      seen.add(id);
+      if (ids.has(id) || world?.has?.(id)) {
+        throw new Error(`The _id [${id}] already exists within the ${kind} collection`);
+      }
     }
-    const document = createMockDocument(kind, fields);
-    ids.add(document.id);
-    return document;
+    return entries.map(({ _id, ...fields }, index) => {
+      const document = createMockDocument(kind, {
+        ...fields,
+        id: wanted[index],
+      } as MockDocumentOptions);
+      ids.add(document.id);
+      return document;
+    });
   };
 
   const doc = (kind: string): DocumentConfig => ({
@@ -147,13 +170,13 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
         data: Record<string, unknown>,
         operation: CreateOperation = {},
       ): Promise<MockDocument> {
-        return make(kind, data, operation);
+        return (make(kind, [data], operation) as [MockDocument])[0];
       }
       static async createDocuments(
         data: readonly Record<string, unknown>[],
         operation: CreateOperation = {},
       ): Promise<MockDocument[]> {
-        return data.map((entry) => make(kind, entry, operation));
+        return make(kind, data, operation);
       }
     },
     dataModels: {},
@@ -175,11 +198,11 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     ChatMessage: {
       ...doc('ChatMessage'),
       modes: {
-        public: { label: 'Public', icon: 'fa-solid fa-globe' },
-        gm: { label: 'Private GM', icon: 'fa-solid fa-user-secret' },
-        blind: { label: 'Blind GM', icon: 'fa-solid fa-eye-slash' },
-        self: { label: 'Self', icon: 'fa-solid fa-user' },
-        ic: { label: 'In Character', icon: 'fa-solid fa-comment' },
+        public: { label: 'CHAT.MODES.public', icon: 'fa-solid fa-globe' },
+        gm: { label: 'CHAT.MODES.gm', icon: 'fa-solid fa-user-secret' },
+        blind: { label: 'CHAT.MODES.blind', icon: 'fa-solid fa-eye-slash' },
+        self: { label: 'CHAT.MODES.self', icon: 'fa-solid fa-user' },
+        ic: { label: 'CHAT.MODES.ic', icon: 'fa-solid fa-hat-wizard' },
       },
     },
     JournalEntry: doc('JournalEntry'),

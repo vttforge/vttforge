@@ -15,6 +15,8 @@ import {
   expandObject,
   ForcedDeletion,
   ForcedReplacement,
+  isEqual,
+  isPlainObject,
   mergeObject,
   replace,
 } from './merge-object.js';
@@ -140,8 +142,9 @@ export interface MockFoundryOptions {
   /**
    * The users in this world, for `game.users`.
    *
-   * Defaults to the current user alone. `game.users.activeGM` is the first
-   * active GM in the list, or `null` when there is none.
+   * The current user is always in the list: an entry with its id is merged
+   * into `game.user`, and the `user` option wins on a conflict. `activeGM` is
+   * the active GM with the highest `role`, then the lowest id, or `null`.
    *
    * ```ts
    * withMockFoundry({
@@ -172,6 +175,8 @@ export interface MockFoundryOptions {
    */
   globals?: Record<string, unknown>;
 }
+
+const DEFAULT_USER_ID = 'user000000000001';
 
 const GLOBALS = ['foundry', 'game', 'CONFIG', 'Hooks', 'ui', 'CONST', '_del', '_replace'] as const;
 
@@ -280,28 +285,36 @@ function mockDocuments(
   };
 }
 
-/** What a test says about a user. */
+/** What a test says about a user. A GM has role 4 and a player role 1 unless `role` says otherwise. */
 export interface MockUserOptions {
   readonly id: string;
   readonly name?: string;
   readonly isGM?: boolean;
+  readonly role?: number;
   readonly active?: boolean;
   readonly [key: string]: unknown;
 }
 
-/** `game.users`: a collection that also names the active GM. */
 /**
  * `game.users`. The current user's entry is `game.user` itself, because code
  * asks `game.user === game.users.activeGM`.
  */
 function mockUsers(seed: readonly MockUserOptions[], current: MockUserOptions) {
-  const collection = mockDocuments(
-    seed.map((user) => ({ name: user.id, isGM: false, active: true, ...user })),
-    current as unknown as Record<string, unknown>,
-  );
+  const listed = seed.map((user) => {
+    const role = user.role ?? (user.isGM ? 4 : 1);
+    return { name: user.id, active: true, ...user, role, isGM: user.isGM ?? role >= 3 };
+  });
+  if (!listed.some((user) => user.id === current.id)) listed.push(current as (typeof listed)[0]);
+  const collection = mockDocuments(listed, current as unknown as Record<string, unknown>);
   return Object.defineProperty(collection, 'activeGM', {
     enumerable: true,
-    get: () => collection.contents.find((user) => user.isGM && user.active) ?? null,
+    // Foundry picks the highest role, then the lowest id.
+    get: () =>
+      collection.contents
+        .filter((user) => user.isGM && user.active)
+        .sort(
+          (a, b) => Number(b.role) - Number(a.role) || String(a.id).localeCompare(String(b.id)),
+        )[0] ?? null,
   });
 }
 
@@ -363,12 +376,8 @@ function flattenObject(obj: Record<string, unknown>, prefix = ''): Record<string
   const flat: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     const path = prefix ? `${prefix}.${key}` : key;
-    const isPlain =
-      value !== null &&
-      typeof value === 'object' &&
-      Object.getPrototypeOf(value) === Object.prototype;
-    if (isPlain && Object.keys(value as object).length > 0) {
-      Object.assign(flat, flattenObject(value as Record<string, unknown>, path));
+    if (isPlainObject(value) && Object.keys(value).length > 0) {
+      Object.assign(flat, flattenObject(value, path));
     } else {
       flat[path] = value;
     }
@@ -434,6 +443,16 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     return entry.fn(...args);
   };
 
+  /** Foundry catches a listener's error, logs it and goes on to the next. */
+  const guarded = (entry: RecordedHook, args: unknown[]): unknown => {
+    try {
+      return fire(entry, args);
+    } catch (error) {
+      console.error(`Error thrown in hooked function for hook '${entry.event}'`, error);
+      return undefined;
+    }
+  };
+
   const Hooks = {
     on: (event: string, fn: (...a: unknown[]) => unknown) => register(event, fn, false),
     once: (event: string, fn: (...a: unknown[]) => unknown) => register(event, fn, true),
@@ -446,12 +465,12 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     // Stops at the first listener that returns `false`, as Foundry does.
     call: (event: string, ...args: unknown[]) => {
       for (const entry of matching(event)) {
-        if (fire(entry, args) === false) return false;
+        if (guarded(entry, args) === false) return false;
       }
       return true;
     },
     callAll: (event: string, ...args: unknown[]) => {
-      for (const entry of matching(event)) fire(entry, args);
+      for (const entry of matching(event)) guarded(entry, args);
       return true;
     },
   };
@@ -460,12 +479,19 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     return matching(event).map((entry) => fire(entry, args));
   }
 
+  // The list entry for the current user fills in what `user` leaves out.
+  const merged = {
+    ...options.users?.find((entry) => entry.id === (options.user?.id ?? DEFAULT_USER_ID)),
+    ...options.user,
+  };
+  const role = merged.role ?? ((merged.isGM ?? true) ? 4 : 1);
   const user = {
-    id: 'user000000000001',
-    isGM: true,
+    id: DEFAULT_USER_ID,
     active: true,
     name: 'Gamemaster',
-    ...options.user,
+    ...merged,
+    role,
+    isGM: merged.isGM ?? role >= 3,
   };
 
   const sheets: RecordedSheet[] = [];
@@ -551,7 +577,7 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     // installed and switched on. Without this, anything that reads or writes
     // `game.modules.get(id)` sees nothing and reports a missing module.
     modules: mockModules(options.modules),
-    users: mockUsers(options.users ?? [user], user),
+    users: mockUsers(options.users ?? [], user),
     actors: mockDocuments(options.actors),
     items: mockDocuments(options.items),
     journal: mockDocuments(options.journal),
@@ -587,17 +613,29 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
         });
       },
       get: (namespace: string, key: string) => values.get(`${namespace}.${key}`),
-      set: async (namespace: string, key: string, value: unknown) => {
-        const entry = registry.get(`${namespace}.${key}`);
+      set: async (
+        namespace: string,
+        key: string,
+        value: unknown,
+        { document: _document, ...operation }: Record<string, unknown> = {},
+      ) => {
+        const id = `${namespace}.${key}`;
+        const entry = registry.get(id);
+        if (!entry) throw new Error(`"${id}" is not a registered game setting`);
         // Foundry refuses a world-scope write from anyone but a GM.
-        if (entry?.scope === 'world' && !user.isGM) {
+        if (entry.scope === 'world' && !user.isGM) {
           throw new Error(
-            `The user "${user.name}" is not a GM and cannot change the world setting "${namespace}.${key}"`,
+            `The user "${user.name}" is not a GM and cannot change the world setting "${id}"`,
           );
         }
-        values.set(`${namespace}.${key}`, value);
-        const onChange = entry?.onChange;
-        if (typeof onChange === 'function') await onChange(value, {}, user.id);
+        const changed = !isEqual(values.get(id), value);
+        values.set(id, value);
+        // Foundry runs `onChange` only when the value changed. A client setting
+        // gets the value and the options, a world setting the user id as well.
+        if (changed && typeof entry.onChange === 'function') {
+          if (entry.scope === 'client') entry.onChange(value, operation);
+          else entry.onChange(value, operation, user.id);
+        }
         return value;
       },
     },

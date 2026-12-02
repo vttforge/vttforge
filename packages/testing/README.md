@@ -71,15 +71,21 @@ A mock that accepts what Foundry refuses lets a test pass on code that fails in
 a world. These cases fail in the mock too:
 
 - `Hooks.call` stops at the first listener that returns `false` and returns
-  `false`. `Hooks.callAll` runs them all. `Hooks.once` runs once, and
-  `Hooks.off(name, idOrFunction)` removes a listener.
+  `false`. `Hooks.callAll` runs them all. When a listener throws, both log the
+  error with `console.error` and go on to the next listener, as Foundry does.
+  `callHook` on the handle does not catch: the error reaches your test.
+  `Hooks.once` runs once, and `Hooks.off(name, idOrFunction)` removes a listener.
 - `create` and `createDocuments` on `createMockConfig()` classes read `_id` only
   with `{ keepId: true }`. A repeated id then rejects with "The _id [x] already
-  exists within the Item collection". Each call to `createMockConfig()` starts
-  with no ids taken.
-- `game.settings.set` on a `world` setting rejects when the user is not a GM,
-  and runs the setting's `onChange(value)` after a write. The default user is a
-  GM.
+  exists within the Item collection". A repeat inside one `createDocuments`
+  call rejects the whole call and creates nothing. Ids in `game.actors` and
+  `game.items` count as taken. The mock does not check the id format. Each call
+  to `createMockConfig()` starts with no ids taken.
+- `game.settings.set` throws for a setting that was never registered. It
+  rejects a `world` setting when the user is not a GM. It runs the setting's
+  `onChange` only when the value changed: `onChange(value, options)` for a
+  client setting and `onChange(value, options, userId)` for a world setting.
+  The default user is a GM.
 
 `foundry.data.operators` holds `ForcedDeletion` and `ForcedReplacement`, with
 the globals `_del` and `_replace(value)`. A mock document's `update` applies
@@ -88,11 +94,13 @@ them. `foundry.utils.mergeObject` merges deeply, in place, and takes
 `enforceTypes` and `applyOperators`.
 
 `game.users` takes a `users` list and answers `get`, `find`, `filter`,
-iteration and `activeGM`, which is the first active GM or `null`. Without the
-list it holds the current user. `CONFIG.queries` is an object.
-`createMockConfig()` fills `ChatMessage.modes` with `public`, `gm`, `blind`,
-`self` and `ic`, sets `ActiveEffect.phases` to an empty object and
-`TextEditor.inserts` to an empty array.
+iteration and `activeGM`: the active GM with the highest `role`, then the
+lowest id, or `null`. A GM has role 4 and a player role 1 unless the entry
+sets `role`. The current user is always in the list. An entry with its id is
+merged into `game.user`, and the `user` option wins on a conflict.
+`CONFIG.queries` is an object. `createMockConfig()` fills `ChatMessage.modes`
+with `public`, `gm`, `blind`, `self` and `ic`, sets `ActiveEffect.phases` to an
+empty object and `TextEditor.inserts` to an empty array.
 
 ### Naming the globals
 
