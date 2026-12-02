@@ -1,5 +1,5 @@
 /**
- * Loads scripts/main.mjs against a mocked Foundry, runs `init`, and checks that
+ * Loads scripts/main.mjs against a mocked Foundry, runs `init` and `ready`, and checks that
  * `registerModule({...})` left the sub-type, the sheet and the enricher under
  * the keys Foundry looks them up by.
  *
@@ -16,6 +16,7 @@ beforeAll(async () => {
   foundry = withMockFoundry();
   await import('../scripts/main.mjs');
   foundry.callHook('init');
+  await Promise.all(foundry.callHook('ready'));
 });
 
 afterAll(() => foundry.restore());
@@ -46,6 +47,8 @@ describe('vttforge-example-module boot', () => {
     const { api } = game.modules.get(MODULE_ID);
     expect(api.noteType).toBe(`${MODULE_ID}.note`);
     expect(typeof api.createNote).toBe('function');
-    expect(foundry.settings.map(({ key }) => key)).toContain('showWelcome');
+    expect(foundry.settings.map(({ namespace, key }) => `${namespace}.${key}`)).toContain(
+      `${MODULE_ID}.showWelcome`,
+    );
   });
 });
