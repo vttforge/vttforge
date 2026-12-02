@@ -587,28 +587,13 @@
   /* ════════ ROADMAP ════════ */
 
   .roadmap {
-    position: relative;
     padding: var(--vttf-space-8) 0;
   }
-  .roadmap::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      var(--vttf-mint) 0% 16%,
-      var(--vttf-ember) 16% 36%,
-      var(--vttf-border) 36% 100%
-    );
-    transform: translateY(-50%);
-  }
+  /* One column per step, however many there are. */
   .roadmap-track {
-    position: relative;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: var(--vttf-space-4);
   }
   .rm-step {
@@ -618,7 +603,25 @@
     padding: var(--vttf-space-4);
     border-radius: var(--vttf-radius-md);
   }
+  /* The line from the previous dot to this one, at the height of the dots. */
+  .rm-step + .rm-step::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--vttf-space-4) + 9px);
+    left: calc(-50% - var(--vttf-space-4));
+    right: 50%;
+    height: 2px;
+    background: var(--vttf-border);
+  }
+  .rm-step + .rm-step.done::before {
+    background: var(--vttf-mint);
+  }
+  .rm-step + .rm-step.now::before {
+    background: var(--vttf-ember);
+  }
   .rm-step .dot {
+    position: relative;
+    z-index: 1;
     width: 16px;
     height: 16px;
     border-radius: var(--vttf-radius-full);
@@ -798,10 +801,10 @@
       grid-template-columns: repeat(2, 1fr);
     }
     .roadmap-track {
-      grid-template-columns: 1fr;
+      grid-auto-flow: row;
       gap: var(--vttf-space-3);
     }
-    .roadmap::before {
+    .rm-step + .rm-step::before {
       display: none;
     }
     .top-nav {
