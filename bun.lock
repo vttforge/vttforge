@@ -79,7 +79,7 @@
     },
     "packages/cli": {
       "name": "@vttforge/cli",
-      "version": "0.18.10",
+      "version": "0.18.11",
       "bin": {
         "vttforge": "./dist/bin.mjs",
       },
@@ -120,7 +120,7 @@
     },
     "packages/create-vttforge": {
       "name": "create-vttforge",
-      "version": "0.3.41",
+      "version": "0.3.42",
       "bin": {
         "create-vttforge": "./bin.mjs",
       },
