@@ -32,10 +32,19 @@
  * Handlers fail closed. `from` defaults to `'gm'`, and a message from anyone
  * else is dropped without a notification: a player should learn nothing from
  * a message that was not meant to reach them.
+ *
+ * Who sent it is one half. What they sent is the other: give a handler an
+ * `input` schema and a payload that does not match never reaches it. The
+ * payload is typed by that schema, so nothing is annotated by hand.
  */
 
+import type { FieldInstance } from './data/fields.js';
+import type { InferSchema } from './data/infer-schema.js';
 import { VttfError } from './errors/registry.js';
 import type { FoundryConfig, Game, SocketApi, UserLike } from './foundry-globals.js';
+import { type PayloadSchema, payloadParser } from './payload.js';
+
+type Schema = Record<string, FieldInstance>;
 
 /** Which manifest the package is declared in. Decides the channel prefix. */
 export type PackageKind = 'module' | 'system';
@@ -57,42 +66,65 @@ export interface SocketContext {
 export type SocketMessageRun = (payload: never, context: SocketContext) => void | Promise<void>;
 
 /**
+ * What `run` is handed. With an `input` schema, the shape it declares. Without
+ * one nothing is known about the payload, so a handler annotates its own.
+ */
+export type SocketPayload<S extends Schema> = string extends keyof S ? never : InferSchema<S>;
+
+/** The object form of a handler. */
+export interface SocketHandlerObject<S extends Schema, Result> {
+  /**
+   * The payload's shape, in the same fields a data model uses. A function,
+   * because `fields()` needs Foundry to be there. A payload that does not match
+   * does not reach `run`: a request is rejected with VTTF-0018, a message is
+   * dropped with a console warning.
+   */
+  readonly input?: PayloadSchema<S>;
+  readonly run: (payload: SocketPayload<S>, context: SocketContext) => Result;
+}
+
+/**
  * One thing a package can be told to do.
  *
  * A bare function is the same as `{ run }`, which is what most handlers are.
- * Use the object form when the message may come from someone who is not a
- * Gamemaster.
+ * Use the object form to declare the payload's shape with `input`, or when the
+ * message may come from someone who is not a Gamemaster.
  */
-export type SocketMessageHandler =
+export type SocketMessageHandler<S extends Schema = Schema> =
   | SocketMessageRun
-  | {
+  | (SocketHandlerObject<S, void | Promise<void>> & {
       /**
        * Who may trigger it. Default `'gm'`. `'anyone'` is for messages that
        * only touch the receiving client, and even then the handler is the
        * last line: the sender chose the payload.
        */
       readonly from?: SocketSender;
-      readonly run: SocketMessageRun;
-    };
+    });
 
 /** What runs on the Gamemaster's client, and whose return value travels back. */
 export type SocketRequestRun = (payload: never, context: SocketContext) => unknown;
 
 /**
  * One thing a client can ask the GM's client to do on its behalf. A bare
- * function is the same as `{ run }`.
+ * function is the same as `{ run }`. Any player may ask, so declare `input` and
+ * check `context.user`.
  */
-export type SocketRequestHandler = SocketRequestRun | { readonly run: SocketRequestRun };
+export type SocketRequestHandler<S extends Schema = Schema> =
+  | SocketRequestRun
+  | SocketHandlerObject<S, unknown>;
 
-export interface SocketRegistration {
+export interface SocketRegistration<
+  M extends Record<string, Schema> = Record<string, Schema>,
+  R extends Record<string, Schema> = Record<string, Schema>,
+> {
   /** Package id: the `id` in `module.json` or `system.json`. */
   readonly id: string;
   /** Which manifest that is. Decides `module.<id>` against `system.<id>`. */
   readonly kind: PackageKind;
   /** One-way messages, keyed by name. */
-  readonly messages?: Readonly<Record<string, SocketMessageHandler>>;
+  readonly messages?: { readonly [K in keyof M]: SocketMessageHandler<M[K]> };
   /** Questions for the GM's client, keyed by name. */
-  readonly requests?: Readonly<Record<string, SocketRequestHandler>>;
+  readonly requests?: { readonly [K in keyof R]: SocketRequestHandler<R[K]> };
 }
 
 export interface EmitOptions {
@@ -180,12 +212,21 @@ function assertNames(kind: string, names: readonly string[]): void {
   }
 }
 
-/** Both handler shapes, read the same way. */
-function runOf(
-  handler: SocketMessageHandler | SocketRequestHandler,
-): (payload: unknown, context: SocketContext) => unknown {
-  const run = typeof handler === 'function' ? handler : handler.run;
-  return run as (payload: unknown, context: SocketContext) => unknown;
+type AnyRun = (payload: unknown, context: SocketContext) => unknown;
+
+/** Every handler shape, read the same way, with its `input` checked first. */
+function runOf(name: string, handler: SocketMessageHandler | SocketRequestHandler): AnyRun {
+  if (typeof handler === 'function') return handler as AnyRun;
+  const run = handler.run as AnyRun;
+  if (handler.input === undefined) return run;
+  const parse = payloadParser(name, handler.input);
+  return (payload, context) => run(parse(payload), context);
+}
+
+function runsOf(
+  handlers: Readonly<Record<string, SocketMessageHandler | SocketRequestHandler>>,
+): Map<string, AnyRun> {
+  return new Map(Object.entries(handlers).map(([name, handler]) => [name, runOf(name, handler)]));
 }
 
 function senderOf(handler: SocketMessageHandler): SocketSender {
@@ -214,7 +255,9 @@ export function _resetRegisteredSocketsForTests(): void {
  * Call it once, from `onSetup` or `onReady`. Registering twice means every
  * message runs its handler twice, which Foundry will not warn about.
  */
-export function registerSocket(registration: SocketRegistration): PackageSocket {
+export function registerSocket<M extends Record<string, Schema>, R extends Record<string, Schema>>(
+  registration: SocketRegistration<M, R>,
+): PackageSocket {
   const { id, kind } = registration;
   if (typeof id !== 'string' || id === '') {
     fail('VTTF-0012', 'registerSocket() needs the package id.');
@@ -223,8 +266,8 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
     fail('VTTF-0012', `registerSocket() kind must be "module" or "system", got ${String(kind)}.`);
   }
 
-  const messages = registration.messages ?? {};
-  const requests = registration.requests ?? {};
+  const messages = (registration.messages ?? {}) as Readonly<Record<string, SocketMessageHandler>>;
+  const requests = (registration.requests ?? {}) as Readonly<Record<string, SocketRequestHandler>>;
   assertNames('message', Object.keys(messages));
   assertNames('request', Object.keys(requests));
   if (Object.keys(messages).length === 0 && Object.keys(requests).length === 0) {
@@ -240,6 +283,9 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
   }
 
   if (Object.keys(messages).length > 0) assertSocketEnabled(id, kind);
+
+  const messageRuns = runsOf(messages);
+  const requestRuns = runsOf(requests);
 
   /** The id the server gave us, or nothing. Never read from the payload. */
   function contextFor(senderId: unknown, local: boolean): SocketContext | undefined {
@@ -260,23 +306,28 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
 
   async function run(name: string, payload: unknown, context: SocketContext): Promise<void> {
     const handler = messages[name];
-    if (!handler || !allowed(handler, context)) return;
-    await runOf(handler)(payload, context);
+    const handle = messageRuns.get(name);
+    if (!handler || !handle || !allowed(handler, context)) return;
+    await handle(payload, context);
   }
 
   socketApi()?.on(channel, (message, senderId) => {
     if (!isEnvelope(message)) return;
     const context = contextFor(senderId, false);
     if (!context) return;
-    void run(message.name, message.payload, context);
+    run(message.name, message.payload, context).catch((error: unknown) => {
+      // Nobody is waiting for an answer, so a payload that does not match is a
+      // line in this client's console and nothing else.
+      if (!(error instanceof VttfError && error.code === 'VTTF-0018')) throw error;
+      console.warn(`${channel} | dropped a message from ${context.user?.name}. ${error.message}`);
+    });
   });
 
   // Requests live in `CONFIG.queries`, which is one flat namespace shared by
   // everything installed, so every name carries the package id.
   const queries = config()?.queries;
   if (queries) {
-    for (const [name, handler] of Object.entries(requests)) {
-      const run = runOf(handler);
+    for (const [name, run] of requestRuns) {
       queries[`${id}.${name}`] = (data, { user }) => {
         const context: SocketContext = { user, userId: user?.id ?? '', local: false };
         return run(data, context);
@@ -312,8 +363,8 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
     },
 
     async askGm<T>(name: string, payload?: unknown, options: AskGmOptions = {}): Promise<T> {
-      const handler = requests[name];
-      if (!handler) {
+      const handle = requestRuns.get(name);
+      if (!handle) {
         fail('VTTF-0013', `"${name}" is not a request registered for "${channel}".`);
       }
       const g = game();
@@ -326,7 +377,7 @@ export function registerSocket(registration: SocketRegistration): PackageSocket 
           userId: own,
           local: true,
         };
-        return (await runOf(handler)(payload, context)) as T;
+        return (await handle(payload, context)) as T;
       }
       const gm =
         g?.users?.activeGM ?? g?.users?.find((user) => user.isGM === true && user.active === true);
