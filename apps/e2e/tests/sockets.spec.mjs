@@ -175,6 +175,8 @@ test('a request that does not match its schema never reaches the Gamemaster', as
     return {
       number: await send({ name: 5 }),
       blank: await send({ name: '' }),
+      spaces: await send({ name: '   ' }),
+      operator: await send({ name: 'ok', body: _del }),
       missing: await send({ body: 'no name' }),
       text: await send('name'),
       path: await send({ name: 'ok', 'body.x': 'y' }),

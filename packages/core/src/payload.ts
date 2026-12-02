@@ -11,11 +11,13 @@
  * version, and guessing what it meant is how a bad value gets in. So:
  *
  * - A value of the wrong type, out of range or not among the choices is refused.
- * - A key that is missing takes the field's `initial`. With none, a required
- *   field is refused.
+ * - A key that is missing takes the field's initial value. It is refused when
+ *   the field does not allow that value.
+ * - A string is trimmed, and one that held only spaces counts as blank.
  * - A key the schema does not name is dropped, at every level.
  * - A key Foundry reads as an instruction is refused: a path (`"hp.value"`) or
- *   an old deletion or replacement key (`"-=hp"`, `"==hp"`).
+ *   an old deletion or replacement key (`"-=hp"`, `"==hp"`), or the marker an
+ *   operator such as `_del` is sent under.
  */
 
 import type { FieldInstance } from './data/fields.js';
@@ -82,15 +84,27 @@ function describeFailure(failure: Failure, path = ''): string[] {
   return [path ? `${path}: ${reason}` : reason];
 }
 
+/** The key that says a plain object is one of Foundry's data operators. */
+const OPERATOR_KEY = '__$OPERATOR$__';
+
 /** The first key, at any depth, that Foundry would expand or act on. */
 function instructionKey(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   for (const [key, entry] of Object.entries(value)) {
-    if (key.includes('.') || key.startsWith('-=') || key.startsWith('==')) return key;
+    if (key === OPERATOR_KEY || key.includes('.') || /^[-=]=/.test(key)) return key;
     const nested = instructionKey(entry);
     if (nested !== undefined) return nested;
   }
   return undefined;
+}
+
+function assertValid(name: string, field: RuntimeField, value: unknown): void {
+  const failure = field.validate(value);
+  if (!failure) return;
+  throw new VttfError(
+    'VTTF-0018',
+    `"${name}" was sent a payload that does not match its schema. ${describeFailure(failure).join('; ')}`,
+  );
 }
 
 /**
@@ -123,16 +137,11 @@ export function payloadParser<S extends Record<string, FieldInstance>>(
     for (const [key, child] of Object.entries(field.fields ?? {})) {
       if (given[key] === undefined) given[key] = child.getInitialValue(given);
     }
-    const failure = field.validate(given);
-    if (failure) {
-      throw new VttfError(
-        'VTTF-0018',
-        `"${name}" was sent a payload that does not match its schema. ${describeFailure(failure).join('; ')}`,
-      );
-    }
-    // Everything valid survives cleaning unchanged. What it does here is drop
-    // the keys nobody declared.
+    assertValid(name, field, given);
+    // Cleaning drops the keys nobody declared and trims strings. A string of
+    // spaces is empty after that, so the result is checked too.
     const clean = field.clean(given, { prune: true });
+    assertValid(name, field, clean);
     return field.initialize(clean, null) as InferSchema<S>;
   };
 }

@@ -89,10 +89,13 @@ refused:
 | The payload has | What happens |
 | --- | --- |
 | A value of the wrong type, out of range, or not among `choices` | Refused |
-| A key missing, and the field has an `initial` | The initial is used |
-| A key missing, required, with no `initial` | Refused |
+| A key missing | The field's initial value is used: your `initial`, or the field's own, such as `''` for a string. Refused when the field does not allow that value, as with `blank: false` or a number with `nullable: false` |
+| A string with spaces around it | Trimmed. Only spaces counts as blank |
 | A key the schema does not name | Dropped |
-| A key such as `"hp.value"`, `"-=hp"` or `"==hp"` | Refused. Foundry would act on it |
+| A key such as `"hp.value"`, `"-=hp"` or `"==hp"`, or an operator such as `_del` | Refused. Foundry would act on it |
+
+A uuid has a dot in it, so it cannot be a key. Send a list of entries, each with
+its `uuid`.
 
 A refused request rejects the sender's `askGm` with
 [VTTF-0018](../errors/VTTF-0018), which names the field. A refused message is

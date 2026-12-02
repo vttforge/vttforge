@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import { fields } from '../data/fields.js';
-import { payloadParser } from '../payload.js';
+import { type PayloadSchema, payloadParser } from '../payload.js';
 import { _resetRegisteredSocketsForTests, registerSocket } from '../sockets.js';
 
 /**
@@ -95,6 +95,25 @@ describe('payloadParser', () => {
     expect(() => parse({ amount: 5, 'times.value': 1 })).toThrow(/VTTF-0018[\s\S]*times\.value/);
     expect(() => parse({ amount: 5, '-=times': null })).toThrow(/VTTF-0018/);
     expect(() => parse({ amount: 5, extra: [{ '==times': 1 }] })).toThrow(/VTTF-0018/);
+    expect(() => parse({ amount: 5, extra: { __$OPERATOR$__: 'ForcedDeletion' } })).toThrow(
+      /VTTF-0018/,
+    );
+  });
+
+  it('checks again after cleaning, which empties a string of spaces', () => {
+    class FakeText extends FakeNumber {
+      override clean(value: unknown) {
+        return (String(value).trim() || undefined) as never;
+      }
+      override validate(value: unknown) {
+        return typeof value === 'string' ? undefined : { message: 'may not be undefined' };
+      }
+    }
+    const parse = payloadParser('rename', (() => ({
+      name: new FakeText(),
+    })) as unknown as PayloadSchema);
+    expect<unknown>(parse({ name: ' Rope ' })).toEqual({ name: 'Rope' });
+    expect(() => parse({ name: '   ' })).toThrow(/VTTF-0018[\s\S]*name: may not be undefined/);
   });
 
   it('builds the schema once, on the first payload', () => {

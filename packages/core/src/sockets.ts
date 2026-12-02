@@ -319,7 +319,9 @@ export function registerSocket<M extends Record<string, Schema>, R extends Recor
       // Nobody is waiting for an answer, so a payload that does not match is a
       // line in this client's console and nothing else.
       if (!(error instanceof VttfError && error.code === 'VTTF-0018')) throw error;
-      console.warn(`${channel} | dropped a message from ${context.user?.name}. ${error.message}`);
+      console.warn(
+        `${channel} | dropped a message from ${context.user?.name ?? context.userId}. ${error.message}`,
+      );
     });
   });
 

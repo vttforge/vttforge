@@ -128,7 +128,7 @@ const REGISTRY: Readonly<Record<VttfErrorCode, VttfErrorEntry>> = Object.freeze(
     code: 'VTTF-0018',
     name: 'InvalidSocketPayload',
     summary:
-      'A request reached a registerSocket() handler with a payload that does not match the input schema the handler declares. The handler did not run. The message names the field. Nothing is converted to fit, so a number sent as a string is refused.',
+      'A registerSocket() handler was sent a payload that does not match the input schema it declares. The handler did not run. The message names the field. Nothing is converted to fit, so a number sent as a string is refused.',
   }),
 });
 
