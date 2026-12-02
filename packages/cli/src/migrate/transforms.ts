@@ -666,13 +666,13 @@ export const statusEffectsAssignment: Transform = (source) => {
 };
 
 /** What the end of a line can hold when the expression goes on, and the start of the next. */
-const GOES_ON_AFTER = /[=+\-*/%&|^<>?:,.!~([{]$/;
-const GOES_ON_WITH = /^(?:[.?:+\-*/%,([`&|^<>=]|!=|in\b|instanceof\b)/;
+const GOES_ON_AFTER = /(?:[=*/%&|^<?:,.([{]|=>|(?<!\+)\+|(?<!-)-)$/;
+const GOES_ON_WITH = /^(?:[.?:*/%,([`&|^<>=]|!=|\+(?!\+)|-(?!-)|(?:in|instanceof|as|satisfies)\b)/;
 
 /**
- * Index where the expression at `from` ends: its `;`, the bracket that closes
- * the block around it, or the last character before the line break that ends it
- * in code without semicolons. `code` has its comments masked.
+ * Index where the expression at `from` ends: its `;`, the `}` of the block
+ * around it, or the last character before the line break that ends it in code
+ * without semicolons. -1 when it is not a statement. `code` has its comments masked.
  */
 function scanStatementEnd(code: string, from: number): number {
   let depth = 0;
@@ -696,7 +696,9 @@ function scanStatementEnd(code: string, from: number): number {
     if (ch === '"' || ch === "'" || ch === '`') quote = ch;
     else if (ch === '{' || ch === '[' || ch === '(') depth += 1;
     else if (ch === '}' || ch === ']' || ch === ')') {
-      if (depth === 0) return end;
+      // A `}` ends the block the statement is in. Any other bracket means the
+      // assignment is part of a larger expression, where a loop cannot stand.
+      if (depth === 0) return ch === '}' ? end : -1;
       depth -= 1;
     }
     end = i + 1;
