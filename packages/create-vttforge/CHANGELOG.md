@@ -1,5 +1,12 @@
 # create-vttforge
 
+## 0.3.40
+
+### Patch Changes
+
+- Updated dependencies [2609f3f]
+  - @vttforge/cli@0.18.9
+
 ## 0.3.39
 
 ### Patch Changes

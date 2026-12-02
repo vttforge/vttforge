@@ -77,7 +77,7 @@
     },
     "packages/cli": {
       "name": "@vttforge/cli",
-      "version": "0.18.8",
+      "version": "0.18.9",
       "bin": {
         "vttforge": "./dist/bin.mjs",
       },
@@ -118,7 +118,7 @@
     },
     "packages/create-vttforge": {
       "name": "create-vttforge",
-      "version": "0.3.39",
+      "version": "0.3.40",
       "bin": {
         "create-vttforge": "./bin.mjs",
       },
@@ -141,7 +141,7 @@
     },
     "packages/styles": {
       "name": "@vttforge/styles",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "devDependencies": {
         "publint": "catalog:",
         "style-dictionary": "catalog:",
@@ -149,7 +149,7 @@
     },
     "packages/testing": {
       "name": "@vttforge/testing",
-      "version": "0.14.2",
+      "version": "0.14.3",
       "dependencies": {
         "@vttforge/types": "workspace:*",
       },
@@ -174,7 +174,7 @@
     },
     "packages/vite-plugin": {
       "name": "@vttforge/vite-plugin",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@babel/core": "catalog:",
         "@babel/plugin-proposal-decorators": "catalog:",
