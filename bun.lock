@@ -104,7 +104,7 @@
     },
     "packages/core": {
       "name": "@vttforge/core",
-      "version": "0.20.8",
+      "version": "0.20.9",
       "dependencies": {
         "@vttforge/types": "workspace:*",
       },
@@ -176,7 +176,7 @@
     },
     "packages/vite-plugin": {
       "name": "@vttforge/vite-plugin",
-      "version": "0.6.3",
+      "version": "0.6.4",
       "dependencies": {
         "@babel/core": "catalog:",
         "@babel/plugin-proposal-decorators": "catalog:",

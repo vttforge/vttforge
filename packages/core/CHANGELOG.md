@@ -1,5 +1,11 @@
 # @vttforge/core
 
+## 0.20.9
+
+### Patch Changes
+
+- 2b806e1: The core README says that `registerSocket` checks a payload against the shape you declare. The Vite plugin README says that the build warns about files the manifest lists and `dist/` does not hold.
+
 ## 0.20.8
 
 ### Patch Changes
