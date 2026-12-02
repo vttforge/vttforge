@@ -273,6 +273,77 @@ const ROLL_MODE_CONSTANTS: Record<string, string> = {
   SELF: 'self',
 };
 
+/** Keeps the rollMode passes away from a key left in place on purpose. */
+const KEEP = '\u0001';
+
+/**
+ * Leave every `rollMode` inside a `messageOptions` object as it is, with a note.
+ *
+ * `rollInitiative` hands `messageOptions` on, still reads a `rollMode` there
+ * with a warning, and ignores a `messageMode` there. Renaming the key in place
+ * would turn a GM-only roll public. The mode belongs one level up, next to
+ * `messageOptions`, and where that is depends on code this pass cannot see.
+ *
+ * Covers the inline object, a `messageOptions` variable, and any variable a
+ * `messageOptions:` key names in the same file.
+ */
+function keepMessageOptions(source: string): TransformResult {
+  const code = maskComments(source, { strings: true });
+  const names = new Set(['messageOptions']);
+  for (const match of code.matchAll(/\bmessageOptions[\s\0]*:[\s\0]*([A-Za-z_$][\w$]*)/g)) {
+    if (match[1]) names.add(match[1]);
+  }
+
+  const kept = new Set<number>();
+  for (const name of names) {
+    // `name: {`, `name = {` and `name: Type = {`.
+    const head = new RegExp(
+      `(?<![\\w$])${name.replaceAll('$', '\\$')}[\\s\\0]*(?::[^=;,(){}]*=|[:=])(?![=>])[\\s\\0]*`,
+      'g',
+    );
+    for (const match of code.matchAll(head)) {
+      const from = (match.index ?? 0) + match[0].length;
+      const value = code.slice(from, scanExpressionEnd(code, from));
+      for (const key of value.matchAll(/\brollMode\b/g)) kept.add(from + (key.index ?? 0));
+    }
+  }
+
+  const at = [...kept].sort((a, b) => a - b);
+  let output = '';
+  let cursor = 0;
+  for (const index of at) {
+    const end = index + 'rollMode'.length;
+    output += source.slice(cursor, end) + KEEP;
+    cursor = end;
+  }
+  return {
+    output: output + source.slice(cursor),
+    changes: [],
+    notes: at.map((index) => ({
+      line: lineAt(source, index),
+      rule: 'roll-mode',
+      message:
+        '`rollInitiative` ignores `messageOptions.messageMode`, so this `rollMode` was left alone. It still works, with a warning. Move it out of `messageOptions` and write `messageMode` with the v14 name (`gm`, `blind`, `self`, `public`) next to it.',
+    })),
+  };
+}
+
+/** Index just past the expression at `from`. `code` has comments and strings masked. */
+function scanExpressionEnd(code: string, from: number): number {
+  const braced = code[from] === '{';
+  let depth = 0;
+  for (let i = from; i < code.length; i += 1) {
+    const ch = code[i];
+    if (ch === '{' || ch === '[' || ch === '(') depth += 1;
+    else if (ch === '}' || ch === ']' || ch === ')') {
+      depth -= 1;
+      if (depth < 0) return i;
+      if (depth === 0 && braced) return i + 1;
+    } else if ((ch === ',' || ch === ';') && depth === 0) return i;
+  }
+  return code.length;
+}
+
 /**
  * `rollMode` → `messageMode`, with the value mapped when it is a literal.
  *
@@ -283,8 +354,9 @@ const ROLL_MODE_CONSTANTS: Record<string, string> = {
  * wrap is safe whatever the expression yields.
  */
 export const rollMode: Transform = (source) => {
+  const guarded = keepMessageOptions(source);
   const option = rewrite(
-    source,
+    guarded.output,
     /\brollMode\s*:\s*(['"])(publicroll|gmroll|blindroll|selfroll|roll)\1/g,
     (_m, quote, value) =>
       value === 'roll'
@@ -311,7 +383,8 @@ export const rollMode: Transform = (source) => {
     (_m, name) => `"${ROLL_MODE_CONSTANTS[name]}"`,
     'roll-mode',
   );
-  return merge(option, expressions, setting, modes, constants);
+  const merged = merge(guarded, option, expressions, setting, modes, constants);
+  return { ...merged, output: merged.output.replaceAll(KEEP, '') };
 };
 
 /** `rollMode: <expr>` → `messageMode: Roll._mapLegacyRollMode(<expr>)`. */
@@ -553,10 +626,13 @@ export const unregisterCoreSheets: Transform = (source) =>
   );
 
 /**
- * `CONFIG.statusEffects = list;` → add each entry by id. The setter empties
- * the collection first, which wipes what other packages added.
+ * `CONFIG.statusEffects = list;` → add each entry by id. The assignment
+ * replaces the whole palette, which wipes what other packages added. The
+ * rewrite adds entries instead, so the core conditions stay, and a condition
+ * the old array left out has to be deleted by id.
  */
 export const statusEffectsAssignment: Transform = (source) => {
+  const notes: Note[] = [];
   const changes: Change[] = [];
   let output = '';
   let cursor = 0;
@@ -570,6 +646,12 @@ export const statusEffectsAssignment: Transform = (source) => {
     if (end === -1) continue;
     const value = source.slice(valueStart, end).trim();
     const after = `for (const effect of ${value}) CONFIG.statusEffects[effect.id] = effect;`;
+    notes.push({
+      line: lineAt(source, start),
+      rule: 'status-effects',
+      message:
+        'The old assignment replaced the whole palette. This loop adds entries and keeps the core conditions. If the array left a core condition out on purpose, delete it by id: `delete CONFIG.statusEffects.<id>`. Entries use `name` and `img`; rename any `label` and `icon`.',
+    });
     output += source.slice(cursor, start) + after;
     cursor = end + 1;
     changes.push({
@@ -580,7 +662,7 @@ export const statusEffectsAssignment: Transform = (source) => {
     });
   }
   output += source.slice(cursor);
-  return { output, changes, notes: [] };
+  return { output, changes, notes };
 };
 
 /** Index of the `;` that ends a statement starting at `from`, brackets balanced. */
