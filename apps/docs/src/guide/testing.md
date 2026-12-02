@@ -80,8 +80,8 @@ thing drops every sibling key.
 
 ### The mock refuses what Foundry refuses
 
-- `game.settings.set` throws for a setting nobody registered, and rejects a
-  `world` setting when the user is not a Gamemaster. The default user is one;
+- `game.settings.set` rejects for a setting nobody registered, and for a `world`
+  setting when the user is not a Gamemaster. The default user is one;
   pass `user: { isGM: false }` to test a player.
 - `Hooks.call` stops at the first listener that returns `false`.
 - On the document classes of `createMockConfig()`, `create` with `keepId`

@@ -9,6 +9,9 @@
  * superseded, and nothing notices: no CI job builds a scaffolded project, so
  * it only surfaces after publishing.
  *
+ * A package.json printed in README.md or in the docs site goes stale the same
+ * way, so every caret range there gets the same check.
+ *
  * This has landed three times. The check compares each pin against the version
  * the NEXT release will publish, not the current one — because between fixing a
  * pin and the release landing, the pin legitimately names a version that does
@@ -161,7 +164,7 @@ for (const entry of readdirSync(templatesDir, { withFileTypes: true })) {
 const cliUnshipped = movedPins.size > 0 && !planned.has(CLI_PACKAGE);
 
 if (problems.length === 0 && !cliUnshipped) {
-  console.log(`Template and docs pins OK — ${current.size} workspace packages checked.`);
+  console.log(`Template and docs pins OK: ${current.size} workspace packages checked.`);
   process.exit(0);
 }
 

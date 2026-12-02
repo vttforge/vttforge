@@ -78,6 +78,8 @@ combat.rollInitiative(ids, { messageOptions: { rollMode: 'gmroll' } }); // v13
 combat.rollInitiative(ids, { messageMode: 'gm' });                      // v14
 ```
 
+The v13 form still works on v14, with a deprecation warning.
+
 **Active Effects are typed documents.** `changes` moved to `system.changes`,
 and the numeric `mode` became a string `type` (`add`, `multiply`, `override`,
 `upgrade`, `downgrade`, `subtract`, `custom`). Stored v13 data migrates on

@@ -23,7 +23,7 @@ export default defineConfig({
 - Bundles CSS into one stylesheet and rewrites the manifest's `styles` and `esmodules` to the emitted paths.
 - Copies the manifest under Foundry's filename (`system.json` / `module.json`) with `version` synced from `package.json`.
 - Copies `template.json`, `lang/`, `templates/` and `packs/` unchanged, plus every directory the manifest's `packs[].path` names. Override the list with `staticAssets`.
-- Warns when the built manifest lists a file that `dist/` does not hold, such as a language file or a README. Foundry answers 404 for it.
+- Warns when the built manifest lists a file that `dist/` does not hold, such as a language file, a pack or a README.
 - Emits external source maps with the sources embedded.
 
 ## Options
