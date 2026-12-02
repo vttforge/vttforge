@@ -67,4 +67,6 @@ cards.
 ## Following the GM's theme
 
 To follow Foundry's own light and dark setting instead of shipping a fixed
-theme, see [Binding to Foundry's Theme V2](/recipes/theme-v2).
+theme, set `data-theme="foundry"` on the sheet root. A class theme like the
+ones above does not follow Foundry's setting. See
+[Binding to Foundry's Theme V2](/recipes/theme-v2).
