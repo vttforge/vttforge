@@ -64,7 +64,8 @@ try {
     },
 
     onReady: async () => {
-      if (!game.user?.isGM) return;
+      // One client, even with two Gamemasters online.
+      if (game.user !== game.users.activeGM) return;
       try {
         const ran = await migrations.run();
         if (ran.length > 0) {

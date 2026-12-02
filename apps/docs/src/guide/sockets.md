@@ -16,17 +16,20 @@ const socket = registerSocket({
   },
 
   requests: {
-    // Runs on the Gamemaster's client, whoever asked.
-    grantItem: async ({ actorId, itemData }) => {
+    // Runs on the Gamemaster's client, whoever asked. Check who that was.
+    useItem: async ({ actorId, itemId }, { user }) => {
       const actor = game.actors.get(actorId);
-      const [item] = await actor.createEmbeddedDocuments('Item', [itemData]);
-      return item.id;
+      if (!user || !actor?.testUserPermission(user, 'OWNER')) return null;
+      const item = actor.items.get(itemId);
+      const left = Math.max(0, item.system.quantity - 1);
+      await item.update({ 'system.quantity': left });
+      return left;
     },
   },
 });
 
 await socket.emit('turnToPage', { page: 12 });
-const itemId = await socket.askGm('grantItem', { actorId, itemData });
+const left = await socket.askGm('useItem', { actorId, itemId });
 ```
 
 Call it once, from `onSetup` or `onReady`. Registering twice means every
@@ -47,6 +50,18 @@ value back. It rides on Foundry's queries rather than the socket, because a
 query returns a value and reports a failure. A Gamemaster calling `askGm`
 runs the handler directly, with no round trip, which is why it still works in
 a world where the Gamemaster is alone.
+
+## A request runs with the Gamemaster's rights
+
+Any player can send any request, with any payload. The handler then runs on the
+Gamemaster's client, where nothing stops it. So the handler is the check:
+
+- Read `user` from the second argument. The server fills it in, so a player
+  cannot claim to be someone else.
+- Ask whether that user may do this: `document.testUserPermission(user, 'OWNER')`,
+  or a rule of your game the Gamemaster's client can verify.
+- Write fields you name yourself. Passing a payload straight into `update()` or
+  `createEmbeddedDocuments()` lets the player choose what gets written.
 
 ## Who may send what
 
