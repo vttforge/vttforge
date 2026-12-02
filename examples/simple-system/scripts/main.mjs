@@ -99,7 +99,7 @@ try {
       migrations.register();
     },
     onReady: async () => {
-      if (!game.user?.isGM) return;
+      // Does its work on the active Gamemaster's client and nothing on the others.
       try {
         const ran = await migrations.run();
         if (ran.length > 0) {

@@ -133,6 +133,42 @@ test('an actor keeps the items it carries', async ({ page }) => {
   expect(kept.system).toEqual({ rescued: true });
 });
 
+test('items on actors and unlinked tokens are counted and converted', async ({ page }) => {
+  await joinWithModule(page);
+
+  const result = await page.evaluate(
+    async ({ moduleId, type }) => {
+      const { api } = game.modules.get(moduleId);
+      for (const item of [...game.items]) await item.delete();
+      for (const actor of [...game.actors]) await actor.delete();
+      const actor = await Actor.implementation.create({
+        name: 'Carrier',
+        type: Object.keys(CONFIG.Actor.dataModels)[0],
+      });
+      await actor.createEmbeddedDocuments('Item', [{ name: 'on the actor', type }]);
+      const scene = await Scene.implementation.create({ name: 'Sub-types' });
+      const data = await actor.getTokenDocument({ x: 0, y: 0, actorLink: false });
+      const [token] = await scene.createEmbeddedDocuments('Token', [data.toObject()]);
+      await token.actor.createEmbeddedDocuments('Item', [{ name: 'on the token', type }]);
+
+      const counted = api.countNotes();
+      const converted = await api.convertNotes();
+      const types = token.actor.items.map((item) => `${item.name}: ${item.type}`).sort();
+      const left = api.countNotes();
+      await scene.delete();
+      await actor.delete();
+      return { counted, converted, types, left };
+    },
+    { moduleId: MODULE_ID, type: NOTE_TYPE },
+  );
+
+  // The token also lists the actor's item. It is one document, counted once.
+  expect(result.counted).toBe(2);
+  expect(result.converted).toEqual({ converted: 2, failed: [] });
+  expect(result.types).toEqual(['on the actor: base', 'on the token: base']);
+  expect(result.left).toBe(0);
+});
+
 test.afterAll(() => {
   // The refusal above is logged by Foundry as an error, and it is the
   // behaviour under test rather than a fault of ours.

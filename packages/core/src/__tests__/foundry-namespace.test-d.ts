@@ -29,7 +29,7 @@ describe('the paths real consumers reach for', () => {
 
   it('types the dialog helpers, which return different things', () => {
     expectTypeOf(foundry.applications.api.DialogV2.confirm).returns.toEqualTypeOf<
-      Promise<boolean>
+      Promise<boolean | null>
     >();
     expectTypeOf(foundry.applications.api.DialogV2.prompt).returns.toEqualTypeOf<
       Promise<unknown>

@@ -188,8 +188,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
     ActiveEffect: {
       ...doc('ActiveEffect'),
       changeTypes: {},
-      // `@vttforge/types` says `string[]`. Foundry keys phases by id.
-      phases: {} as unknown as string[],
+      phases: {},
       expiryEvents: {},
       expiryAction: 'update',
     },
@@ -222,8 +221,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
       randomUniform: Math.random,
       parser: class MockParser {},
     },
-    // `@vttforge/types` says `Record`. Foundry keeps an array.
-    TextEditor: { enrichers: [], inserts: [] as unknown as Record<string, unknown> },
+    TextEditor: { enrichers: [], inserts: [] },
     statusEffects: {},
     specialStatusEffects: {},
     queries: {},

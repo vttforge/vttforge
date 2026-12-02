@@ -461,3 +461,50 @@ describe('createMigrationRunner — the package id', () => {
     }
   });
 });
+
+describe('createMigrationRunner — who runs it, and with whose consent', () => {
+  function setup(confirm?: () => boolean | Promise<boolean>) {
+    const fn = vi.fn();
+    const settings = makeSettings({ 'sys.schemaVersion': '1.0.0' });
+    const runner = createMigrationRunner({
+      packageId: 'sys',
+      migrations: [{ version: '2.0.0', fn }],
+      settings,
+      logger: makeLogger(),
+      isNewerVersion: FOUNDRY_NEWER,
+      ...(confirm ? { confirm } : {}),
+    });
+    return { fn, settings, runner };
+  }
+
+  it('runs on the active Gamemaster and nowhere else', async () => {
+    const { fn, runner } = setup();
+    const g = globalThis as Record<string, unknown>;
+    g.game = { user: { id: 'player', isGM: false }, users: { activeGM: { id: 'gm' } } };
+    expect(await runner.run()).toEqual([]);
+    g.game = { user: { id: 'second-gm', isGM: true }, users: { activeGM: { id: 'gm' } } };
+    expect(await runner.run()).toEqual([]);
+    expect(fn).not.toHaveBeenCalled();
+    g.game = { user: { id: 'gm', isGM: true }, users: { activeGM: { id: 'gm' } } };
+    expect(await runner.run()).toEqual(['2.0.0']);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before the first write, says what is pending, and stops on a no', async () => {
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { fn, settings, runner } = setup(confirm);
+    expect(await runner.run()).toEqual([]);
+    expect(confirm.mock.calls[0]?.[0]).toMatchObject({ from: '1.0.0', to: '2.0.0' });
+    expect(fn).not.toHaveBeenCalled();
+    expect(settings.store['sys.schemaVersion']).toBe('1.0.0');
+    expect(await runner.run()).toEqual(['2.0.0']);
+  });
+
+  it('does not ask when nothing is pending', async () => {
+    const confirm = vi.fn();
+    const { settings, runner } = setup(confirm);
+    settings.store['sys.schemaVersion'] = '2.0.0';
+    expect(await runner.run()).toEqual([]);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});

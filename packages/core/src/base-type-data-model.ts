@@ -3,14 +3,15 @@
  *
  * Provides safe defaults that systems usually copy-paste anyway:
  *
- * - `migrateData()` calls `super.migrateData(data)`; every TypeDataModel
- *   must do this so chained migrations from base classes still run.
+ * - `migrateData()` calls `super.migrateData(data, options)`; every
+ *   TypeDataModel must do this so chained migrations from base classes run.
  * - `prepareBaseData()` is a no-op stub; override to initialize fields that
  *   Active Effects need to mutate (e.g. base max HP before AE bonus). Foundry
- *   applies Active Effects between `prepareBaseData()` and `prepareDerivedData()`,
- *   so anything you compute here is the input AEs see.
+ *   applies an Active Effect's `initial` changes between `prepareBaseData()` and
+ *   `prepareDerivedData()`, so anything you compute here is their input.
  * - `prepareDerivedData()` is a no-op stub; override for computed values
- *   that depend on AE-mutated state (modifiers, percentages, totals).
+ *   that depend on AE-mutated state (modifiers, percentages, totals). Changes
+ *   in the `final` phase apply after it, on top of what it computed.
  *
  * Subclasses still own `defineSchema()` because there is no useful default;
  * we never invent a schema for you.
@@ -90,7 +91,10 @@ export interface TypedTypeDataModelCtor<S extends Record<string, FieldInstance>>
   // biome-ignore lint/suspicious/noExplicitAny: a subclass with its own constructor passes Foundry's (data, context) through to super
   new (...args: any[]): TypedTypeDataModel<S>;
   defineSchema(): S;
-  migrateData(data: Record<string, unknown>): Record<string, unknown>;
+  migrateData(
+    data: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ): Record<string, unknown>;
 }
 
 /**
@@ -145,28 +149,33 @@ export function BaseTypeDataModel<S extends Record<string, FieldInstance>>(
 export function BaseTypeDataModel(
   defineSchema?: () => Record<string, FieldInstance>,
 ): AnyConstructor {
-  const Base = resolveTypeDataModelClass();
+  const Base = resolveTypeDataModelClass() as AnyConstructor & {
+    migrateData?: (
+      data: Record<string, unknown>,
+      options?: Record<string, unknown>,
+    ) => Record<string, unknown>;
+  };
 
   class VttforgeBaseTypeDataModel extends Base {
     /**
      * Default no-op so subclasses can omit it when they have no value-level
-     * migrations. Always end with `super.migrateData(data)` if you override.
+     * migrations. If you override it, end with
+     * `return super.migrateData(data, options)`.
      */
-    static migrateData(data: Record<string, unknown>): Record<string, unknown> {
-      const superMigrateData = (
-        Base as { migrateData?: (d: Record<string, unknown>) => Record<string, unknown> }
-      ).migrateData;
-      if (typeof superMigrateData === 'function') {
-        return superMigrateData.call(VttforgeBaseTypeDataModel, data);
-      }
-      return data;
+    static override migrateData(
+      data: Record<string, unknown>,
+      options?: Record<string, unknown>,
+    ): Record<string, unknown> {
+      // `super` and not a saved reference, so Foundry's method still sees the
+      // subclass as `this`.
+      return typeof super.migrateData === 'function' ? super.migrateData(data, options) : data;
     }
 
     /**
      * No-op stub. Override per type to initialize fields whose values Active
      * Effects need to consume: base max HP, base AC, etc. Foundry calls this
      * BEFORE applying Active Effects, so anything you set here is the input
-     * that AE changes (`ADD`, `MULTIPLY`, `OVERRIDE`, …) operate on.
+     * that `initial` changes (`add`, `multiply`, `override`, …) operate on.
      *
      * Use `prepareDerivedData()` instead for values that depend on the
      * AE-mutated state (modifiers, percentages, totals).
@@ -179,8 +188,9 @@ export function BaseTypeDataModel(
 
     /**
      * No-op stub. Override per type to compute derived values from the
-     * AE-mutated state (modifiers, percentages, totals). Runs AFTER Active
-     * Effects apply; use `prepareBaseData()` for values that AEs need to read.
+     * AE-mutated state (modifiers, percentages, totals). Runs after the
+     * `initial` changes and before the `final` ones; use `prepareBaseData()`
+     * for values that `initial` changes need to read.
      *
      * Never write to the database here; this is purely in-memory.
      */

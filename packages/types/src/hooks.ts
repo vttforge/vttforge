@@ -254,7 +254,7 @@ export type CanvasLayerHooks = {
 export type ContextMenuHooks = {
   [K in DocumentHookName as `get${K}ContextOptions`]: [ApplicationV2Members, ContextMenuEntry[]];
 } & {
-  [K in DocumentHookName as `get${K}PlaceableContextOptions`]: [
+  [K in PlaceableDocumentName as `get${K}PlaceableContextOptions`]: [
     ApplicationV2Members,
     ContextMenuEntry[],
   ];
@@ -429,7 +429,12 @@ export interface StaticHooks {
   // Chat
   chatInput: [KeyboardEvent, { recordPending: boolean }];
   chatMessage: [unknown, string, Record<string, unknown>];
-  renderChatInput: [unknown, Record<string, HTMLElement>, Record<string, unknown>];
+  renderChatInput: [
+    unknown,
+    Record<string, HTMLElement>,
+    Record<string, unknown>,
+    Record<string, unknown>,
+  ];
   /** `renderChatMessage`, the jQuery one, is deprecated and goes in v15. */
   renderChatMessageHTML: [ChatMessageLike, HTMLElement, Record<string, unknown>];
 

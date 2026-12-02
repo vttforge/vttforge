@@ -153,7 +153,10 @@ try {
         },
 
         requests: {
-          // Runs on the Gamemaster's client, whoever asked.
+          // Runs on the Gamemaster's client with the Gamemaster's rights,
+          // whoever asked. Any player may add a note here, so nothing is
+          // refused, but the handler picks the fields: a payload passed
+          // straight to `create` would let a player write anything.
           createNote: async ({ name, body }, context) => {
             const item = await CONFIG.Item.documentClass.create({
               name,

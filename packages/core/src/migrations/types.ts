@@ -19,6 +19,15 @@ export interface Migration {
   readonly fn: () => void | Promise<void>;
 }
 
+/** What `confirm` is told about the run it is asked to allow. */
+export interface PendingMigrations {
+  /** The version the world is on. `'0.0.0'` when it never migrated. */
+  readonly from: string;
+  /** The version the run would bring it to. */
+  readonly to: string;
+  readonly pending: ReadonlyArray<Migration>;
+}
+
 export interface MigrationLogger {
   info(message: string): void;
   warn(message: string): void;
@@ -60,6 +69,12 @@ interface MigrationRunnerSettings {
    */
   readonly compatibleVersion?: string;
   /**
+   * Asked once before the first pending migration writes anything. Anything but
+   * `true` stops the run with the world untouched, and the next load asks
+   * again. A dismissed `DialogV2.confirm` answers `null`. A migration cannot be undone, so this is where to ask for a backup.
+   */
+  readonly confirm?: (run: PendingMigrations) => boolean | null | Promise<boolean | null>;
+  /**
    * Override the semver comparator. Defaults to `foundry.utils.isNewerVersion`
    * resolved at call time. Test-only injection.
    */
@@ -92,8 +107,8 @@ export interface MigrationRunner {
    * wrapping the original error if any migration throws; throws
    * `VttfError VTTF-0005` if the stored version is older than `compatibleVersion`.
    *
-   * Call from your `ready` hook, gated by `game.user.isGM`; this method does
-   * NOT enforce GM-only itself so consumers can compose differently if needed.
+   * Call from your `ready` hook. Only the active Gamemaster's client runs
+   * anything; every other client gets an empty list back.
    */
   run(): Promise<ReadonlyArray<string>>;
 }

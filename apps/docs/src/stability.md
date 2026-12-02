@@ -106,7 +106,8 @@ browser inside Foundry and never touch Node, so they declare none.
 
 ## Foundry
 
-Every package targets **Foundry v14+**. v13 and v12 are explicit non-goals: v14
+Every package targets **Foundry v14+**. v13 works only where a changelog says
+so, and v12 is a non-goal: v14
 removed the flag that governed Active Effect transferral and keys
 `CONFIG.statusEffects` by id, and the SDK follows the new shape rather than
 carrying both.

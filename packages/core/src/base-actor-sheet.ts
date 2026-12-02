@@ -6,8 +6,8 @@
  *
  * - **`static DRAG_DROP`**: declare drag sources / drop targets as data, get
  *   `foundry.applications.ux.DragDrop` instances wired in `_onRender` with
- *   `isEditable`-gated permissions and a sensible default `_onDragStart` that
- *   serialises `data-item-id` elements as `{ type: "Item", uuid }`.
+ *   `isEditable`-gated permissions. Foundry's own `_onDragStart` serialises an
+ *   element with `data-item-id` or `data-effect-id`.
  * - **`_prepareContext` auto-fills `context.tabs[group]`** for every group
  *   declared in ApplicationV2's `static TABS`, so subclass `_prepareContext`
  *   implementations stop having to call `_prepareTabs(group)` by hand.
@@ -29,6 +29,7 @@
  * Foundry globals existing yet (test boot, ESM hoist).
  */
 
+import { handleDropOnce } from './drag-drop.js';
 import { VttfError } from './errors/registry.js';
 import type {
   ActiveEffectLike,
@@ -119,7 +120,8 @@ export interface SheetBaseMembers {
   _prepareContext(options: ApplicationRenderOptions): Promise<ApplicationRenderContext>;
   /** Binds the `static DRAG_DROP` entries. */
   _onRender(context: ApplicationRenderContext, options: ApplicationRenderOptions): Promise<void>;
-  _onDragStart(event: DragEvent): void;
+  /** Foundry's. Puts the dragged item or effect on the event. */
+  _onDragStart(event: DragEvent): Promise<void> | void;
   /** `'play'` or `'edit'`; always `'edit'` on a sheet without `static MODES`. */
   readonly mode: SheetMode;
   readonly isEditMode: boolean;
@@ -148,17 +150,18 @@ export interface SheetBaseMembers {
   onDropActiveEffect(effect: ActiveEffectLike, event: DragEvent): Promise<unknown>;
 
   /**
-   * Foundry's own drop entry points, implemented here to resolve the payload
-   * and hand it to the `onDropX` hook above.
+   * Foundry's own drop entry points, implemented here to hand the document to
+   * the `onDropX` hook above. v14 passes the document; a drag payload with a
+   * `uuid` is resolved first.
    *
    * Declared because the base really does define them. An earlier version
    * left them off, and nothing said so while an index signature was making
    * every member name legal. Override `onDropItem` rather than this.
    */
-  _onDropItem(event: DragEvent, data: DropData): Promise<unknown>;
-  _onDropActor(event: DragEvent, data: DropData): Promise<unknown>;
-  _onDropFolder(event: DragEvent, data: DropData): Promise<unknown>;
-  _onDropActiveEffect(event: DragEvent, data: DropData): Promise<unknown>;
+  _onDropItem(event: DragEvent, dropped: ItemLike | DropData): Promise<unknown>;
+  _onDropActor(event: DragEvent, dropped: ActorLike | DropData): Promise<unknown>;
+  _onDropFolder(event: DragEvent, dropped: FolderLike | DropData): Promise<unknown>;
+  _onDropActiveEffect(event: DragEvent, dropped: ActiveEffectLike | DropData): Promise<unknown>;
 }
 
 export interface SheetBaseCtor<TDocument = ActorLike> extends SheetBaseStatics {
@@ -231,6 +234,11 @@ async function resolveFromUuid(uuid: string): Promise<unknown> {
 interface DropPayload {
   readonly type?: string;
   readonly uuid?: string;
+}
+
+/** A document says which class it is. A drag payload only names one. */
+function isDocument(dropped: unknown): boolean {
+  return typeof (dropped as { documentName?: unknown } | null)?.documentName === 'string';
 }
 
 /**
@@ -423,6 +431,7 @@ export function BaseActorSheet<
       const onDragStart = (this as { _onDragStart?: (event: DragEvent) => void })._onDragStart;
       const onDrop = (this as { _onDrop?: (event: DragEvent) => void })._onDrop;
       for (const cfg of configs) {
+        const drop = cfg.callbacks?.drop ?? onDrop;
         new DragDrop({
           dragSelector: cfg.dragSelector,
           dropSelector: cfg.dropSelector,
@@ -432,32 +441,12 @@ export function BaseActorSheet<
           },
           callbacks: {
             ...(typeof onDragStart === 'function' ? { dragstart: onDragStart.bind(this) } : {}),
-            ...(typeof onDrop === 'function' ? { drop: onDrop.bind(this) } : {}),
-            ...(cfg.callbacks ?? {}),
+            ...cfg.callbacks,
+            ...(typeof drop === 'function' ? { drop: handleDropOnce(this, drop) } : {}),
           },
         }).bind(element);
       }
       applyMode(this);
-    }
-
-    /**
-     * Default drag handler: serialises the item identified by
-     * `data-item-id` on the drag source element. Override for richer payloads
-     * (Actor drags, custom UUIDs).
-     */
-    _onDragStart(event: DragEvent): void {
-      const target = event.currentTarget as HTMLElement | null;
-      const itemId = target?.dataset?.itemId;
-      if (!itemId || !event.dataTransfer) return;
-      const items = (
-        this as { document?: { items?: { get(id: string): { uuid: string } | undefined } } }
-      ).document?.items;
-      const item = items?.get(itemId);
-      if (!item) return;
-      event.dataTransfer.setData(
-        'application/json',
-        JSON.stringify({ type: 'Item', uuid: item.uuid }),
-      );
     }
 
     /**
@@ -498,23 +487,20 @@ export function BaseActorSheet<
       event: DragEvent,
       data: DropPayload,
     ): Promise<unknown> {
-      const uuid = data?.uuid;
-      if (uuid) {
-        const doc = await resolveFromUuid(uuid);
-        if (doc) {
-          const result = await (
-            this as unknown as Record<
-              typeof sugarKey,
-              (doc: unknown, event: DragEvent) => Promise<unknown>
-            >
-          )[sugarKey](doc, event);
-          if (result !== undefined) return result;
-        }
+      const doc = isDocument(data) ? data : data?.uuid ? await resolveFromUuid(data.uuid) : null;
+      if (doc) {
+        const result = await (
+          this as unknown as Record<
+            typeof sugarKey,
+            (doc: unknown, event: DragEvent) => Promise<unknown>
+          >
+        )[sugarKey](doc, event);
+        if (result !== undefined) return result;
       }
       const superFn = (Mixed.prototype as Record<typeof superKey, unknown>)[superKey] as
-        | ((event: DragEvent, data: DropPayload) => Promise<unknown>)
+        | ((event: DragEvent, data: unknown) => Promise<unknown>)
         | undefined;
-      if (typeof superFn === 'function') return superFn.call(this, event, data);
+      if (typeof superFn === 'function') return superFn.call(this, event, doc ?? data);
       return undefined;
     }
 

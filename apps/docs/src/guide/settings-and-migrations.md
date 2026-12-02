@@ -76,12 +76,35 @@ Wire it into `registerSystem`:
 registerSystem({
   id: 'my-system',
   onAfterInit: () => migrations.register(),   // the schemaVersion setting
-  onReady: async () => {
-    if (!game.user.isGM) return;              // migrations write to the world
-    await migrations.run();
-  },
+  onReady: () => migrations.run(),
 });
 ```
+
+`onReady` fires on every client. `run()` does its work on the active
+Gamemaster's client and returns at once on the others, so two Gamemasters
+who load the world together do not both migrate it.
+
+A migration cannot be undone. Ask for a backup with `confirm`, which runs once
+before the first write and only when something is pending:
+
+```ts
+const migrations = createMigrationRunner({
+  packageId: 'my-system',
+  migrations: [/* ... */],
+  confirm: ({ from, to }) =>
+    foundry.applications.api.DialogV2.confirm({
+      window: { title: 'Back up this world' },
+      content: `<p>My System will update this world from ${from} to ${to}.
+        It cannot be undone. Take a backup from the Setup screen first.</p>`,
+      yes: { label: 'I have a backup' },
+      no: { label: 'Not now' },
+    }),
+});
+```
+
+Anything but `true` stops the run with the world untouched, and the next load
+asks again. A new world starts at `0.0.0`, so it is asked too; return `true`
+for `from === '0.0.0'` if you would rather not.
 
 `run()` compares each migration's `version` against the stored one with
 `foundry.utils.isNewerVersion` and runs the newer ones in order. The stored

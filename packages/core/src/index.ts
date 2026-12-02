@@ -277,6 +277,7 @@ export type {
   MigrationLogger,
   MigrationRunner,
   MigrationRunnerOptions,
+  PendingMigrations,
 } from './migrations/types.js';
 export {
   isModuleActive,

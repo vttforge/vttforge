@@ -19,6 +19,7 @@ export type {
   ApplicationTab,
   ApplicationTabsConfiguration,
   ApplicationWindowConfiguration,
+  ApplicationWindowRenderOptions,
   HandlebarsTemplatePart,
 } from './application.js';
 export type {

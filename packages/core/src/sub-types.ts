@@ -17,8 +17,8 @@
  *   flags, the folder, the ownership and the embedded documents. Nothing has
  *   to be deleted and recreated, which is what the usual advice describes.
  * - **Creating a replacement with `keepId` while the original is still there
- *   overwrites it.** No error, no second document. Worth knowing before
- *   reaching for that order.
+ *   does not work either.** Current v14 builds refuse the id. Earlier ones
+ *   overwrote the original with no error.
  *
  * Everything here writes world documents, so it runs on a Gamemaster's client.
  */
@@ -43,13 +43,60 @@ interface Collection<T> {
   filter(fn: (entry: T) => boolean): T[];
 }
 
+/** An actor, read for the items it carries. */
+interface Carrier {
+  readonly items?: Collection<SubTypedDocument>;
+}
+
+/** A token, read for the items its own actor changed. */
+interface TokenLike {
+  readonly actorLink?: boolean;
+  readonly actor?: Carrier | null;
+  readonly delta?: { readonly items?: { manages?(id: string): boolean } } | null;
+}
+
+interface SceneOfTokens {
+  readonly tokens?: Iterable<TokenLike>;
+}
+
 function game(): Game | undefined {
   return (globalThis as { game?: Game }).game;
 }
 
-function collectionFor(document: SubTypeDocument): Collection<SubTypedDocument> | undefined {
-  const g = game() as unknown as Record<string, Collection<SubTypedDocument> | undefined>;
-  return document === 'Actor' ? g?.actors : g?.items;
+/**
+ * Items are in three places: the sidebar, the actors that carry them, and the
+ * unlinked tokens whose copy of the actor changed. An unlinked token also lists
+ * the items it inherits; those belong to the base actor and are counted there.
+ */
+function findDocuments(
+  document: SubTypeDocument,
+  matches: (entry: SubTypedDocument) => boolean,
+): SubTypedDocument[] {
+  const g = game() as unknown as
+    | {
+        actors?: Collection<SubTypedDocument & Carrier>;
+        items?: Collection<SubTypedDocument>;
+        scenes?: Iterable<SceneOfTokens>;
+      }
+    | undefined;
+  if (document === 'Actor') return g?.actors?.filter(matches) ?? [];
+
+  const found = [...(g?.items?.filter(matches) ?? [])];
+  for (const actor of g?.actors?.filter(() => true) ?? []) {
+    found.push(...(actor.items?.filter(matches) ?? []));
+  }
+  for (const scene of g?.scenes ?? []) {
+    for (const token of scene.tokens ?? []) {
+      if (token.actorLink !== false) continue;
+      const own = token.delta?.items;
+      found.push(
+        ...(token.actor?.items?.filter(
+          (item) => matches(item) && own?.manages?.(item.id ?? '') === true,
+        ) ?? []),
+      );
+    }
+  }
+  return found;
 }
 
 /**
@@ -80,7 +127,9 @@ export interface SubTypeQuery {
 }
 
 /**
- * Every document in the world using one of this module's sub-types.
+ * Every document in the world using one of this module's sub-types. For items
+ * that includes the ones actors and unlinked tokens carry. Compendiums are not
+ * searched.
  *
  * The honest answer to "what does the user lose if they uninstall me". Show
  * the count before you convert, and again before you tell someone it is safe
@@ -95,7 +144,7 @@ export function subTypeDocuments<T extends SubTypedDocument = SubTypedDocument>(
     'subTypeDocuments() needs a bare type key.',
   );
   const wanted = moduleSubType(query.id, query.type);
-  return (collectionFor(query.document)?.filter((entry) => entry.type === wanted) ?? []) as T[];
+  return findDocuments(query.document, (entry) => entry.type === wanted) as T[];
 }
 
 export interface ConvertSubTypesOptions<T extends SubTypedDocument = SubTypedDocument>

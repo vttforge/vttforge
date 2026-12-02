@@ -50,18 +50,20 @@ here rather than racing it in `init`.
 Compendium packs are available. World documents are not.
 
 **`ready`** runs with the world open, so `game.actors`, `game.scenes`,
-`game.user` and the canvas all exist. Migrations go here, guarded, because
-they write to the world:
+`game.user` and the canvas all exist. Work that writes to the world goes here,
+on one client:
 
 ```ts
 onReady: async () => {
-  if (!game.user.isGM) return;
-  await migrations.run();
+  if (game.user !== game.users.activeGM) return;
+  await createTheWelcomeJournal();
 },
 ```
 
 None of the callbacks are gated for you: `onReady` fires on every client, so
-the GM check is yours to write.
+the check is yours to write. `game.user.isGM` is not enough, because it is true
+on every Gamemaster's client at once. `migrations.run()` makes the check
+itself.
 
 ## The cost of doing everything in `ready`
 

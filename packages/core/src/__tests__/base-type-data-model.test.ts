@@ -37,8 +37,36 @@ describe('BaseTypeDataModel', () => {
     ).migrateData({
       foo: 1,
     });
-    expect(FakeFoundryTypeDataModel.migrateData).toHaveBeenCalledWith({ foo: 1 });
+    expect(FakeFoundryTypeDataModel.migrateData.mock.calls[0]?.[0]).toEqual({ foo: 1 });
     expect(out).toEqual({ foo: 1, _migrated: true });
+  });
+
+  it('hands Foundry the options and the subclass, not only the data', () => {
+    const seen: unknown[] = [];
+    const original = FakeFoundryTypeDataModel.migrateData;
+    Object.defineProperty(FakeFoundryTypeDataModel, 'migrateData', {
+      configurable: true,
+      writable: true,
+      value(this: unknown, data: Record<string, unknown>, options: unknown) {
+        seen.push(this, options);
+        return data;
+      },
+    });
+    try {
+      class HeroData extends BaseTypeDataModel(() => ({})) {
+        static override migrateData(
+          data: Record<string, unknown>,
+          options?: Record<string, unknown>,
+        ) {
+          return super.migrateData({ ...data, renamed: true }, options);
+        }
+      }
+      const options = { partial: true };
+      expect(HeroData.migrateData({ a: 1 }, options)).toEqual({ a: 1, renamed: true });
+      expect(seen).toEqual([HeroData, options]);
+    } finally {
+      FakeFoundryTypeDataModel.migrateData = original;
+    }
   });
 
   it('default prepareBaseData() is a no-op that does not crash', () => {

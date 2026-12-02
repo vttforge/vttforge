@@ -66,8 +66,9 @@ export interface PostRollOptions {
    */
   readonly labels?: { readonly crit?: string; readonly fumble?: string };
   /**
-   * A key of `CONFIG.ChatMessage.modes`: `public`, `gm`, `blind`, `self` or
-   * `ic`. Left out, the user's chat setting applies.
+   * A key of `CONFIG.ChatMessage.modes`: `public`, `gm`, `blind` or `self`.
+   * Foundry turns `ic` into `public` for a message that carries a roll. Left
+   * out, the user's chat setting applies.
    */
   readonly messageMode?: string;
   /**

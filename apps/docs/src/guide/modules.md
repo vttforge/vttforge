@@ -208,9 +208,9 @@ may only change when `system` is replaced with a `ForcedReplacement` operator,
 and it drops the whole update, so a call that also renamed the document loses
 the rename as well.
 
-Creating a replacement with `keepId` while the original is still there
-overwrites it. No error, no second document, and no way back if the new data
-was wrong.
+Creating a replacement with `keepId` while the original is still there is
+refused in current v14 builds. Earlier ones overwrote the original with no
+error and no way back.
 
 ## Adding UI to someone else's application
 
@@ -277,9 +277,10 @@ with a different answer:
 // Requires libWrapper, declared under relationships.recommends.
 Hooks.once('setup', () => {
   if (!game.modules.get('lib-wrapper')?.active) return;
-  libWrapper.register('my-module', 'ChatLog.prototype._getEntryContextOptions', function (wrapped, ...args) {
+  const target = 'foundry.applications.sidebar.tabs.ChatLog.prototype._getEntryContextOptions';
+  libWrapper.register('my-module', target, function (wrapped, ...args) {
     const options = wrapped(...args);
-    options.push({ name: 'MY_MODULE.copy', icon: '<i class="fa-solid fa-copy"></i>', callback: copy });
+    options.push({ label: 'MY_MODULE.copy', icon: 'fa-solid fa-copy', onClick: (event, row) => copy(row) });
     return options;
   }, 'WRAPPER');
 });
