@@ -1,5 +1,11 @@
 # @vttforge/cli
 
+## 0.18.11
+
+### Patch Changes
+
+- ce029bd: `vttforge migrate` no longer breaks a file where `CONFIG.statusEffects = [...]` has no semicolon. It looked for the next `;` and took the following statement into the loop it wrote.
+
 ## 0.18.10
 
 ### Patch Changes

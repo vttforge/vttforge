@@ -1,6 +1,6 @@
 {
   "name": "create-vttforge",
-  "version": "0.3.41",
+  "version": "0.3.42",
   "description": "Scaffold a Foundry VTT system or module with VTTForge. Runs `@vttforge/cli init`.",
   "type": "module",
   "license": "MIT",
