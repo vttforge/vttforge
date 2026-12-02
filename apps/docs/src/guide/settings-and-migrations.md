@@ -82,7 +82,7 @@ registerSystem({
 
 `onReady` fires on every client. `run()` does its work on the active
 Gamemaster's client and returns at once on the others, so two Gamemasters
-online never migrate the same world twice.
+who load the world together do not both migrate it.
 
 A migration cannot be undone. Ask for a backup with `confirm`, which runs once
 before the first write and only when something is pending:

@@ -191,7 +191,7 @@ export function createMigrationRunner(options: MigrationRunnerOptions): Migratio
     async run(): Promise<ReadonlyArray<string>> {
       if (options.migrations.length === 0) return [];
       // Two Gamemasters online would otherwise rewrite the same world at once.
-      // No `game.user` means no Foundry: a test, or an adapter was passed in.
+      // No `game.user` means no Foundry, as in a unit test.
       const game = (globalThis as { game?: Game }).game;
       if (game?.user && !isActiveGm(game)) return [];
 

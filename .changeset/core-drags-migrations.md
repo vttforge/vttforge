@@ -4,7 +4,7 @@
 
 Dragging works between sheets. An item dragged off a sheet built on `BaseActorSheet` could not be dropped on another one, because the base wrote a format Foundry does not read. Foundry's own `_onDragStart` runs now.
 
-A drop on a sheet with a `dropSelector` is handled once. The sheet's listener and Foundry's both ran before, which logged an error and could add the item twice. A `DRAG_DROP` entry with its own `drop` callback is not affected.
+A drop on a sheet with a `dropSelector` is handled once. The sheet's listener and Foundry's both ran before, which logged an error and could add the item twice. The same goes for a `DRAG_DROP` entry with its own `drop` callback: only that callback runs.
 
 A sheet with `MODES` shows one mode toggle in its header menu instead of two.
 

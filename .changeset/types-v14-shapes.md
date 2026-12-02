@@ -3,8 +3,14 @@
 "@vttforge/testing": patch
 ---
 
-Types follow what current Foundry v14 holds.
+Code that compiled can stop compiling, because these types now follow Foundry v14:
 
-Three of them can stop code that compiled: `ChatMessageLike.timestamp` is `number | null`, because the server stamps it after creation. `CONFIG.ActiveEffect.phases` is an object keyed by phase id, not a list. `CONFIG.TextEditor.inserts` is a list, not an object.
+- `ChatMessageLike.timestamp` is `number | null`. The server stamps it after creation.
+- `CONFIG.ActiveEffect.phases` is an object keyed by phase id, not a list.
+- `CONFIG.TextEditor.inserts` is a list, not an object.
+- `DialogV2.confirm` resolves to `boolean | null`. It is `null` when the reader closes the dialog.
+- `action` on a header control is optional, because a control may carry only `onClick`.
+- `detachWindow()` and `attachWindow()` return a promise, so an override typed `void` fails.
+- The `get<Document>PlaceableContextOptions` hooks exist for placeable documents only.
 
-The rest only accept more. `render({ window: { detached: true } })` compiles, `detachWindow()` and `attachWindow()` return their promise, a header control may carry only `onClick`, `game.users.activeGM` exists, and `createOrReplaceDocuments` is there as an optional static. The `get<Document>PlaceableContextOptions` hooks exist for placeables only.
+Also new: `render({ window: { detached: true } })` compiles, `game.users.activeGM` exists, and `createOrReplaceDocuments` is an optional static on document classes.

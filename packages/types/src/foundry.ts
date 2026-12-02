@@ -156,8 +156,8 @@ export interface FoundryApplicationsApi {
   readonly ApplicationV2: AnyClass;
   readonly DocumentSheetV2: AnyClass;
   readonly DialogV2: AnyClass & {
-    /** Ask a yes or no question. Resolves to what the reader chose. */
-    confirm(options?: Record<string, unknown>): Promise<boolean>;
+    /** Ask a yes or no question. Resolves to the answer, or `null` when dismissed. */
+    confirm(options?: Record<string, unknown>): Promise<boolean | null>;
     /** Ask for input. Resolves to the form data, or `null` when dismissed. */
     prompt(options?: Record<string, unknown>): Promise<unknown>;
     /**

@@ -28,9 +28,12 @@ test.beforeEach(async ({ page }) => {
         await wait(500);
         return actor.sheet.element;
       },
-      async drop(target, dataTransfer) {
+      // Waits for the item to arrive, then long enough to see a second one.
+      async drop(actor, target, dataTransfer) {
+        const before = actor.items.size;
         const init = { bubbles: true, cancelable: true, dataTransfer };
         target.dispatchEvent(new DragEvent('drop', init));
+        for (let i = 0; i < 100 && actor.items.size === before; i += 1) await wait(100);
         await wait(1000);
       },
     };
@@ -47,7 +50,7 @@ test('a drop on the sheet body adds the item once, also the second time', async 
       const element = await open(actor);
       const dataTransfer = new DataTransfer();
       dataTransfer.setData('text/plain', JSON.stringify(item.toDragData()));
-      await drop(element.querySelector('.sh-body'), dataTransfer);
+      await drop(actor, element.querySelector('.sh-body'), dataTransfer);
       counts.push(actor.items.size);
     }
     await item.delete();
@@ -70,7 +73,7 @@ test('an item dragged off one sheet lands on another', async ({ page }) => {
     row.dispatchEvent(
       new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }),
     );
-    await drop((await open(to)).querySelector('.sh-body'), dataTransfer);
+    await drop(to, (await open(to)).querySelector('.sh-body'), dataTransfer);
     const names = { from: from.items.map((i) => i.name), to: to.items.map((i) => i.name) };
     await from.delete();
     await to.delete();

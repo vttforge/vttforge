@@ -237,6 +237,7 @@ export function BaseItemSheet<
       const onDragStart = (this as { _onDragStart?: (event: DragEvent) => void })._onDragStart;
       const onDrop = (this as { _onDrop?: (event: DragEvent) => void })._onDrop;
       for (const cfg of configs) {
+        const drop = cfg.callbacks?.drop ?? onDrop;
         new DragDrop({
           dragSelector: cfg.dragSelector,
           dropSelector: cfg.dropSelector,
@@ -246,8 +247,8 @@ export function BaseItemSheet<
           },
           callbacks: {
             ...(typeof onDragStart === 'function' ? { dragstart: onDragStart.bind(this) } : {}),
-            ...(typeof onDrop === 'function' ? { drop: handleDropOnce(this, onDrop) } : {}),
-            ...(cfg.callbacks ?? {}),
+            ...cfg.callbacks,
+            ...(typeof drop === 'function' ? { drop: handleDropOnce(this, drop) } : {}),
           },
         }).bind(element);
       }

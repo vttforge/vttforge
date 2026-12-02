@@ -332,6 +332,24 @@ describe('BaseActorSheet — drags and drops go through Foundry once', () => {
     expect(onDrop).toHaveBeenCalledWith(event);
     expect(event.stopPropagation).toHaveBeenCalledTimes(1);
   });
+
+  it('stops a drop its own callback handles too, so Foundry does not add the item again', async () => {
+    const own = vi.fn();
+    const Base = BaseActorSheet();
+    class Sheet extends Base {
+      static override DRAG_DROP: ReadonlyArray<DragDropConfig> = [
+        { dropSelector: '.body', callbacks: { drop: own } },
+      ];
+    }
+    const instance = new Sheet();
+    stub(instance, { element: document.createElement('div'), isEditable: true });
+    await instance._onRender({}, {});
+    const callbacks = dragDropBinds[0]?.config.callbacks as { drop: (e: unknown) => void };
+    const event = { stopPropagation: vi.fn() };
+    callbacks.drop(event);
+    expect(own).toHaveBeenCalledWith(event);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('BaseActorSheet — typed drop dispatch', () => {
@@ -380,6 +398,21 @@ describe('BaseActorSheet — typed drop dispatch', () => {
     const instance = new Sheet();
     const result = await instance._onDropItem({} as DragEvent, { uuid: 'Item.y' });
     expect(result).toBe('super:_onDropItem');
+  });
+
+  it('hands Foundry the resolved document, which is what v14 takes', async () => {
+    const item = { id: 'z', documentName: 'Item' };
+    setupFromUuid('Item.z', item);
+    const original = FakeActorSheetV2.prototype._onDropItem;
+    const seen = vi.fn();
+    FakeActorSheetV2.prototype._onDropItem = seen as never;
+    try {
+      const event = {} as DragEvent;
+      await new (BaseActorSheet())()._onDropItem(event, { uuid: 'Item.z' });
+      expect(seen).toHaveBeenCalledWith(event, item);
+    } finally {
+      FakeActorSheetV2.prototype._onDropItem = original;
+    }
   });
 
   it('falls through to super when fromUuid resolves to null', async () => {

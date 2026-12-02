@@ -71,9 +71,9 @@ interface MigrationRunnerSettings {
   /**
    * Asked once before the first pending migration writes anything. Anything but
    * `true` stops the run with the world untouched, and the next load asks
-   * again. A migration cannot be undone, so this is where to ask for a backup.
+   * again. A dismissed `DialogV2.confirm` answers `null`. A migration cannot be undone, so this is where to ask for a backup.
    */
-  readonly confirm?: (run: PendingMigrations) => boolean | Promise<boolean>;
+  readonly confirm?: (run: PendingMigrations) => boolean | null | Promise<boolean | null>;
   /**
    * Override the semver comparator. Defaults to `foundry.utils.isNewerVersion`
    * resolved at call time. Test-only injection.

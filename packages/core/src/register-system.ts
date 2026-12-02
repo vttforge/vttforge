@@ -135,8 +135,10 @@ export interface SystemRegistration {
    * Optional `ready` hook. Fires once after Foundry has finished bootstrap.
    * The natural home for migration runners (`createMigrationRunner().run()`).
    *
-   * **Not GM-gated.** Guard inside your callback (`if (!game.user.isGM) return;`)
-   * when the work is GM-only, and migrations always are.
+   * **Not GM-gated.** It runs on every client. `run()` picks the active
+   * Gamemaster's client by itself. Guard other world-level work with
+   * `if (game.user !== game.users.activeGM) return;`, because `isGM` is true on
+   * every Gamemaster's client.
    */
   readonly onReady?: () => void | Promise<void>;
 }

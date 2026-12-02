@@ -431,6 +431,7 @@ export function BaseActorSheet<
       const onDragStart = (this as { _onDragStart?: (event: DragEvent) => void })._onDragStart;
       const onDrop = (this as { _onDrop?: (event: DragEvent) => void })._onDrop;
       for (const cfg of configs) {
+        const drop = cfg.callbacks?.drop ?? onDrop;
         new DragDrop({
           dragSelector: cfg.dragSelector,
           dropSelector: cfg.dropSelector,
@@ -440,8 +441,8 @@ export function BaseActorSheet<
           },
           callbacks: {
             ...(typeof onDragStart === 'function' ? { dragstart: onDragStart.bind(this) } : {}),
-            ...(typeof onDrop === 'function' ? { drop: handleDropOnce(this, onDrop) } : {}),
-            ...(cfg.callbacks ?? {}),
+            ...cfg.callbacks,
+            ...(typeof drop === 'function' ? { drop: handleDropOnce(this, drop) } : {}),
           },
         }).bind(element);
       }
@@ -497,9 +498,9 @@ export function BaseActorSheet<
         if (result !== undefined) return result;
       }
       const superFn = (Mixed.prototype as Record<typeof superKey, unknown>)[superKey] as
-        | ((event: DragEvent, data: DropPayload) => Promise<unknown>)
+        | ((event: DragEvent, data: unknown) => Promise<unknown>)
         | undefined;
-      if (typeof superFn === 'function') return superFn.call(this, event, data);
+      if (typeof superFn === 'function') return superFn.call(this, event, doc ?? data);
       return undefined;
     }
 
