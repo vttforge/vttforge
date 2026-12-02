@@ -21,6 +21,11 @@
   --vttf-ember: #b8330d;
   --vttf-ember-deep: #781f06;
   --vttf-ember-glow: #d04818;
+  --vttf-steel: oklch(0.7 0.14 235);
+  --vttf-mint: oklch(0.745 0.13 165);
+  --vttf-gold: oklch(0.825 0.135 90);
+  --vttf-rose: oklch(0.685 0.175 18);
+  --vttf-violet: oklch(0.69 0.15 295);
   --vttf-font-display: "Oswald", "Impact", sans-serif;
   --vttf-font-body: "Cormorant Unicase", "Georgia", serif;
   --vttf-font-mono: "Special Elite", ui-monospace, monospace;

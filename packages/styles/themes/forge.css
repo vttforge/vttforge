@@ -24,6 +24,12 @@
     --vttf-text-faint: oklch(0.595 0.014 55);
     --vttf-ember: oklch(0.565 0.18 36);
     --vttf-ember-deep: oklch(0.43 0.16 30);
-    --vttf-ember-glow: oklch(0.67 0.17 42);
+    --vttf-ember-glow: oklch(0.505 0.15 42);
+    --vttf-text-inverse: oklch(0.985 0.004 80);
+    --vttf-steel: oklch(0.485 0.1 235);
+    --vttf-mint: oklch(0.475 0.1 165);
+    --vttf-gold: oklch(0.49 0.1 90);
+    --vttf-rose: oklch(0.51 0.175 18);
+    --vttf-violet: oklch(0.505 0.15 295);
   }
 }
