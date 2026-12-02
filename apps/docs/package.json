@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@shikijs/vitepress-twoslash": "^4.4.3",
-    "@viteplus/versions": "^2.0.9",
+    "@viteplus/versions": "^2.3.0",
     "@vttforge/core": "workspace:*",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.13.0",
