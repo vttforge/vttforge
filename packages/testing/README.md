@@ -65,6 +65,35 @@ The mock documents behave like real ones where it counts: `update` merges rather
 than replacing, and dotted paths expand. A mock that replaces lets a test pass
 while the real thing drops every sibling key.
 
+### What the mock refuses
+
+A mock that accepts what Foundry refuses lets a test pass on code that fails in
+a world. These cases fail in the mock too:
+
+- `Hooks.call` stops at the first listener that returns `false` and returns
+  `false`. `Hooks.callAll` runs them all. `Hooks.once` runs once, and
+  `Hooks.off(name, idOrFunction)` removes a listener.
+- `create` and `createDocuments` on `createMockConfig()` classes read `_id` only
+  with `{ keepId: true }`. A repeated id then rejects with "The _id [x] already
+  exists within the Item collection". Each call to `createMockConfig()` starts
+  with no ids taken.
+- `game.settings.set` on a `world` setting rejects when the user is not a GM,
+  and runs the setting's `onChange(value)` after a write. The default user is a
+  GM.
+
+`foundry.data.operators` holds `ForcedDeletion` and `ForcedReplacement`, with
+the globals `_del` and `_replace(value)`. A mock document's `update` applies
+them. `foundry.utils.mergeObject` merges deeply, in place, and takes
+`inplace`, `insertKeys`, `insertValues`, `overwrite`, `recursive`,
+`enforceTypes` and `applyOperators`.
+
+`game.users` takes a `users` list and answers `get`, `find`, `filter`,
+iteration and `activeGM`, which is the first active GM or `null`. Without the
+list it holds the current user. `CONFIG.queries` is an object.
+`createMockConfig()` fills `ChatMessage.modes` with `public`, `gm`, `blind`,
+`self` and `ic`, sets `ActiveEffect.phases` to an empty object and
+`TextEditor.inserts` to an empty array.
+
 ### Naming the globals
 
 A test that reads `game.settings` would otherwise get "Cannot find name

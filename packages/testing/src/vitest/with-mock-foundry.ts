@@ -10,10 +10,20 @@
  * on what was registered rather than only on what did not throw.
  */
 
+import {
+  deletion,
+  expandObject,
+  ForcedDeletion,
+  ForcedReplacement,
+  mergeObject,
+  replace,
+} from './merge-object.js';
 import type { MockDocument } from './mock-foundry.js';
 
 /** A hook registration the code under test made. */
 export interface RecordedHook {
+  /** The id `Hooks.on` returned, which `Hooks.off` takes. */
+  id: number;
   event: string;
   once: boolean;
   fn: (...args: unknown[]) => unknown;
@@ -127,6 +137,20 @@ export interface MockFoundryOptions {
   actors?: readonly MockWorldDocument[];
   items?: readonly MockWorldDocument[];
   journal?: readonly MockWorldDocument[];
+  /**
+   * The users in this world, for `game.users`.
+   *
+   * Defaults to the current user alone. `game.users.activeGM` is the first
+   * active GM in the list, or `null` when there is none.
+   *
+   * ```ts
+   * withMockFoundry({
+   *   user: { id: 'p1', isGM: false },
+   *   users: [{ id: 'gm1', isGM: true }, { id: 'p1', isGM: false }],
+   * });
+   * ```
+   */
+  users?: readonly MockUserOptions[];
   /** Extra `foundry.*` members, merged over the defaults. */
   foundry?: Record<string, unknown>;
   /** Extra `game.*` members, merged over the defaults. */
@@ -149,7 +173,7 @@ export interface MockFoundryOptions {
   globals?: Record<string, unknown>;
 }
 
-const GLOBALS = ['foundry', 'game', 'CONFIG', 'Hooks', 'ui', 'CONST'] as const;
+const GLOBALS = ['foundry', 'game', 'CONFIG', 'Hooks', 'ui', 'CONST', '_del', '_replace'] as const;
 
 /**
  * Flatten and expand, the way `foundry.utils` does.
@@ -251,6 +275,25 @@ function mockDocuments(seed: readonly MockWorldDocument[] = []) {
   };
 }
 
+/** What a test says about a user. */
+export interface MockUserOptions {
+  readonly id: string;
+  readonly name?: string;
+  readonly isGM?: boolean;
+  readonly active?: boolean;
+  readonly [key: string]: unknown;
+}
+
+/** `game.users`: a collection that also names the active GM. */
+function mockUsers(seed: readonly MockUserOptions[]) {
+  const users = seed.map((user) => ({ name: user.id, isGM: false, active: true, ...user }));
+  const collection = mockDocuments(users);
+  return Object.defineProperty(collection, 'activeGM', {
+    enumerable: true,
+    get: () => collection.contents.find((user) => user.isGM && user.active) ?? null,
+  });
+}
+
 /**
  * `game.modules`, made up as it is asked for.
  *
@@ -322,22 +365,6 @@ function flattenObject(obj: Record<string, unknown>, prefix = ''): Record<string
   return flat;
 }
 
-function expandObject(flat: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [path, value] of Object.entries(flat)) {
-    const parts = path.split('.');
-    const last = parts.pop();
-    if (!last) continue;
-    let target = out;
-    for (const part of parts) {
-      target[part] ??= {};
-      target = target[part] as Record<string, unknown>;
-    }
-    target[last] = value;
-  }
-  return out;
-}
-
 /**
  * Stand up the globals, run the callback, tear them down.
  *
@@ -371,33 +398,71 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
   const SCOPES = new Set(['world', 'client', 'user']);
   const notifications: { level: 'info' | 'warn' | 'error'; message: string }[] = [];
 
+  // `hooks` is the record of what was registered, and it keeps every entry.
+  // `listeners` is what Foundry would still call: `once` and `off` take
+  // entries out of it.
+  const listeners: RecordedHook[] = [];
+  let hookId = 0;
+
+  const register = (event: string, fn: (...a: unknown[]) => unknown, once: boolean) => {
+    hookId += 1;
+    const entry = { id: hookId, event, once, fn };
+    hooks.push(entry);
+    listeners.push(entry);
+    return hookId;
+  };
+
+  const matching = (event: string) => listeners.filter((entry) => entry.event === event);
+
+  /** Runs one listener. A `once` listener leaves first, so it cannot run twice. */
+  const fire = (entry: RecordedHook, args: unknown[]): unknown => {
+    if (entry.once) {
+      const index = listeners.indexOf(entry);
+      if (index !== -1) listeners.splice(index, 1);
+    }
+    return entry.fn(...args);
+  };
+
   const Hooks = {
-    on: (event: string, fn: (...a: unknown[]) => unknown) => {
-      hooks.push({ event, once: false, fn });
-      return hooks.length;
+    on: (event: string, fn: (...a: unknown[]) => unknown) => register(event, fn, false),
+    once: (event: string, fn: (...a: unknown[]) => unknown) => register(event, fn, true),
+    off: (event: string, target: number | ((...a: unknown[]) => unknown)) => {
+      const index = listeners.findIndex(
+        (entry) => entry.event === event && (entry.id === target || entry.fn === target),
+      );
+      if (index !== -1) listeners.splice(index, 1);
     },
-    once: (event: string, fn: (...a: unknown[]) => unknown) => {
-      hooks.push({ event, once: true, fn });
-      return hooks.length;
+    // Stops at the first listener that returns `false`, as Foundry does.
+    call: (event: string, ...args: unknown[]) => {
+      for (const entry of matching(event)) {
+        if (fire(entry, args) === false) return false;
+      }
+      return true;
     },
-    off: () => {},
-    call: (event: string, ...args: unknown[]) => callHook(event, ...args).every((r) => r !== false),
     callAll: (event: string, ...args: unknown[]) => {
-      callHook(event, ...args);
+      for (const entry of matching(event)) fire(entry, args);
       return true;
     },
   };
 
   function callHook(event: string, ...args: unknown[]): unknown[] {
-    return hooks.filter((h) => h.event === event).map((h) => h.fn(...args));
+    return matching(event).map((entry) => fire(entry, args));
   }
 
-  const user = { id: 'user000000000001', isGM: true, name: 'Gamemaster', ...options.user };
+  const user = {
+    id: 'user000000000001',
+    isGM: true,
+    active: true,
+    name: 'Gamemaster',
+    ...options.user,
+  };
 
   const sheets: RecordedSheet[] = [];
   const enrichers: RecordedEnricher[] = [];
 
   scope.Hooks = Hooks;
+  scope._del = deletion;
+  scope._replace = replace;
   scope.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 } };
   scope.CONFIG = {
     Actor: { dataModels: {}, sheetClasses: {} },
@@ -407,6 +472,7 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     // v14 keys the collection by status id, so registration writes
     // `CONFIG.statusEffects[id]` and a test reads it back the same way.
     statusEffects: {},
+    queries: {},
     debug: { hooks: false },
   };
   scope.ui = {
@@ -420,14 +486,14 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     utils: {
       flattenObject,
       expandObject,
-      mergeObject: (a: Record<string, unknown>, b: Record<string, unknown>) => ({ ...a, ...b }),
+      mergeObject,
       deepClone: <T>(v: T): T => structuredClone(v),
       randomID: () => Math.random().toString(36).slice(2, 18),
       isNewerVersion: (a: string, b: string) =>
         a.localeCompare(b, undefined, { numeric: true }) > 0,
     },
     abstract: { TypeDataModel: class {}, DataModel: class {}, Document: class {} },
-    data: { fields: {} },
+    data: { fields: {}, operators: { ForcedDeletion, ForcedReplacement } },
     applications: {
       api: { ApplicationV2: class {}, HandlebarsApplicationMixin: (b: unknown) => b },
       sheets: { ActorSheetV2: class {}, ItemSheetV2: class {} },
@@ -474,6 +540,7 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
     // installed and switched on. Without this, anything that reads or writes
     // `game.modules.get(id)` sees nothing and reports a missing module.
     modules: mockModules(options.modules),
+    users: mockUsers(options.users ?? [user]),
     actors: mockDocuments(options.actors),
     items: mockDocuments(options.items),
     journal: mockDocuments(options.journal),
@@ -510,7 +577,16 @@ export function withMockFoundry(options: MockFoundryOptions = {}): MockFoundry {
       },
       get: (namespace: string, key: string) => values.get(`${namespace}.${key}`),
       set: async (namespace: string, key: string, value: unknown) => {
+        const entry = registry.get(`${namespace}.${key}`);
+        // Foundry refuses a world-scope write from anyone but a GM.
+        if (entry?.scope === 'world' && !user.isGM) {
+          throw new Error(
+            `The user "${user.name}" is not a GM and cannot change the world setting "${namespace}.${key}"`,
+          );
+        }
         values.set(`${namespace}.${key}`, value);
+        const onChange = entry?.onChange;
+        if (typeof onChange === 'function') await onChange(value, {}, user.id);
         return value;
       },
     },
