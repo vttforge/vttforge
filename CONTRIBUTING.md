@@ -12,7 +12,7 @@ Code contributions are welcome too.
 ## Prerequisites
 
 - Node.js 26 or higher.
-- Bun 1.4.2+ installed (`curl -fsSL https://bun.sh/install | bash`, or `brew install bun`). Corepack is not involved: Bun is not corepack-managed.
+- Bun 1.5.0+ installed (`curl -fsSL https://bun.sh/install | bash`, or `brew install bun`). Corepack is not involved: Bun is not corepack-managed.
 - A Foundry VTT v14 installation, or Docker plus a foundryvtt.com license, for anything that touches sheets or the dev loop.
 
 ## Setup

@@ -227,9 +227,7 @@ export type MockModuleOptions =
  * `MockDocument` is an interface and does not satisfy an index signature.
  */
 export type MockWorldDocument =
-  | MockDocument
-  | { readonly id?: string; readonly name?: string }
-  | Record<string, unknown>;
+  MockDocument | { readonly id?: string; readonly name?: string } | Record<string, unknown>;
 
 /**
  * `game.actors`, `game.items` and `game.journal`: a collection a test can walk.

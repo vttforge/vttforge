@@ -228,10 +228,7 @@ export type CanvasGroupName =
 
 /** An effect source that builds shaders: lights, darkness and vision. */
 export type RenderedEffectSourceName =
-  | 'GlobalLightSource'
-  | 'PointDarknessSource'
-  | 'PointLightSource'
-  | 'PointVisionSource';
+  'GlobalLightSource' | 'PointDarknessSource' | 'PointLightSource' | 'PointVisionSource';
 
 /** The hooks a canvas layer fires, one name per layer. */
 export type CanvasLayerHooks = {
