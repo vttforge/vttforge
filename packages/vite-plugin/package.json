@@ -41,7 +41,7 @@
     "attw": "attw --pack . --profile esm-only"
   },
   "peerDependencies": {
-    "vite": "catalog:"
+    "vite": "^8.2.2"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
