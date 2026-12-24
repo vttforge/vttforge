@@ -205,7 +205,7 @@ export async function convertSubTypes<T extends SubTypedDocument = SubTypedDocum
   let converted = 0;
 
   for (const document of documents) {
-    const system = options.system ? options.system(document) : { ...(document.system ?? {}) };
+    const system = options.system ? options.system(document) : { ...document.system };
     try {
       await document.update({
         ...(options.changes ? options.changes(document) : {}),
