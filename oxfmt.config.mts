@@ -14,6 +14,8 @@ export default defineConfig({
   useTabs: false,
   sortImports: { newlinesBetween: false },
   sortPackageJson: false,
+  // `singleQuote` was a JavaScript setting: CSS keeps double quotes.
+  overrides: [{ files: ['**/*.css'], options: { singleQuote: false } }],
   ignorePatterns: [
     'plans/**',
     'packages/styles/tokens.json',
