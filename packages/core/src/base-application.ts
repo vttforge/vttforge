@@ -22,7 +22,7 @@
 import { VttfError } from './errors/registry.js';
 import type { ApplicationV2Members, VttforgeClass } from './foundry-base.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: Foundry's ApplicationV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
+// oxlint-disable-next-line typescript/no-explicit-any -- Foundry's ApplicationV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
 type AnyConstructor = new (...args: any[]) => any;
 
 interface FoundryApplicationsApi {
@@ -80,7 +80,7 @@ export function BaseApplication(): VttforgeClass<
   const Base = resolveApplicationV2();
 
   class VttforgeBaseApplication extends Base {
-    // biome-ignore lint/suspicious/noExplicitAny: forwards Foundry's own constructor arity
+    // oxlint-disable-next-line typescript/no-explicit-any -- forwards Foundry's own constructor arity
     constructor(...args: any[]) {
       super(...args);
       if (typeof (this as { _renderHTML?: unknown })._renderHTML !== 'function') {

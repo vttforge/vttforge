@@ -51,7 +51,7 @@ export interface ParsedS3URL {
   keyPrefix: string;
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: a constructor of anything, which is what these helpers take
+// oxlint-disable-next-line typescript/no-explicit-any -- a constructor of anything, which is what these helpers take
 export type AnyClass = new (...args: any[]) => any;
 
 export interface MergeObjectOptions {

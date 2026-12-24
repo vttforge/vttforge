@@ -19,7 +19,7 @@
 import { VttfError } from './errors/registry.js';
 import type { DocumentSheetV2Members, VttforgeClass } from './foundry-base.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: Foundry's sheet class is resolved at runtime; the members the SDK stands on are in @vttforge/types
+// oxlint-disable-next-line typescript/no-explicit-any -- Foundry's sheet class is resolved at runtime; the members the SDK stands on are in @vttforge/types
 type AnyConstructor = new (...args: any[]) => any;
 
 interface FoundryApplicationsSheets {
@@ -79,7 +79,7 @@ export function BaseDocumentSheet(
   const Base = resolveSheetBase(kind);
 
   class VttforgeBaseDocumentSheet extends Base {
-    // biome-ignore lint/suspicious/noExplicitAny: forwards Foundry's (data, context) pair
+    // oxlint-disable-next-line typescript/no-explicit-any -- forwards Foundry's (data, context) pair
     constructor(...args: any[]) {
       super(...args);
       if (typeof (this as { _renderHTML?: unknown })._renderHTML !== 'function') {

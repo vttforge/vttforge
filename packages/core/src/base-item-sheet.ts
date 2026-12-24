@@ -29,7 +29,7 @@ import {
   toggleModeControl,
 } from './sheet-modes.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: Foundry's ItemSheetV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
+// oxlint-disable-next-line typescript/no-explicit-any -- Foundry's ItemSheetV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
 type AnyConstructor = new (...args: any[]) => any;
 
 interface DragDropInstance {
@@ -188,12 +188,12 @@ export function BaseItemSheet<
     }
 
     static _onToggleMode(_event: Event, _target: HTMLElement): void {
-      // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+      // ApplicationV2 binds `this` to the sheet instance at call time
       void toggleMode(this as unknown as object);
     }
 
     static _onTab(_event: Event, target: HTMLElement): void {
-      // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+      // ApplicationV2 binds `this` to the sheet instance at call time
       const sheet = this as unknown as { tabGroups: Record<string, string>; element?: HTMLElement };
       const group = target.dataset?.group;
       const tab = target.dataset?.tab;

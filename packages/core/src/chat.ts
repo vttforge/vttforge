@@ -187,11 +187,8 @@ export async function postRoll(
     tag = localize(options.labels?.fumble ?? 'Fumble');
   }
   const kind = outcome.crit ? 'crit' : outcome.fumble ? 'fumble' : 'plain';
-  const content =
-    `<div class="${classes.join(' ')}" data-vttforge-roll="${kind}">` +
-    (tag ? `<span class="${ROLL_CARD_CLASS}__tag">${escapeHtml(tag)}</span>` : '') +
-    (await roll.render()) +
-    '</div>';
+  const tagHtml = tag ? `<span class="${ROLL_CARD_CLASS}__tag">${escapeHtml(tag)}</span>` : '';
+  const content = `<div class="${classes.join(' ')}" data-vttforge-roll="${kind}">${tagHtml}${await roll.render()}</div>`;
 
   const scope = options.scope ?? systemId();
   if (scope === undefined) {

@@ -63,6 +63,7 @@ test('converting keeps the id, the flags and the embedded documents', async ({ p
 
   const before = await page.evaluate(
     async ({ moduleId, type }) => {
+      // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: the loop deletes from the collection it reads
       for (const item of [...game.items]) await item.delete();
       const note = await Item.implementation.create({
         name: 'Player Handbook',
@@ -139,7 +140,9 @@ test('items on actors and unlinked tokens are counted and converted', async ({ p
   const result = await page.evaluate(
     async ({ moduleId, type }) => {
       const { api } = game.modules.get(moduleId);
+      // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: the loop deletes from the collection it reads
       for (const item of [...game.items]) await item.delete();
+      // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: the loop deletes from the collection it reads
       for (const actor of [...game.actors]) await actor.delete();
       const actor = await Actor.implementation.create({
         name: 'Carrier',

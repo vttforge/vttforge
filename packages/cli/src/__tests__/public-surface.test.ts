@@ -114,7 +114,7 @@ describe('the CLI public surface', () => {
     const all = [...bodies.values()].join('\n');
 
     const untagged: string[] = [];
-    for (const [name, tag] of [...[...EXPERIMENTAL].map((n) => [n, '@experimental'] as const)]) {
+    for (const [name, tag] of [...EXPERIMENTAL].map((n) => [n, '@experimental'] as const)) {
       const decl = new RegExp(
         `/\\*\\*(?:[^*]|\\*(?!/))*?${tag}(?:[^*]|\\*(?!/))*?\\*/\\s*export (?:async )?(?:function|const|class) ${name}\\b`,
       );

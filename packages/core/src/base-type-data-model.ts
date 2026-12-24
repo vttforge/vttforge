@@ -26,7 +26,7 @@ import type { InferSchema } from './data/infer-schema.js';
 import { VttfError } from './errors/registry.js';
 import type { DocumentMembers, TypeDataModelMembers, VttforgeClass } from './foundry-base.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: we mix into Foundry's TypeDataModel whose shape lives in fvtt-types (deferred to @vttforge/types v1.0)
+// oxlint-disable-next-line typescript/no-explicit-any -- we mix into Foundry's TypeDataModel whose shape lives in fvtt-types (deferred to @vttforge/types v1.0)
 type AnyConstructor = new (...args: any[]) => any;
 
 function resolveTypeDataModelClass(): AnyConstructor {
@@ -88,7 +88,7 @@ export type TypedTypeDataModel<
   };
 
 export interface TypedTypeDataModelCtor<S extends Record<string, FieldInstance>> {
-  // biome-ignore lint/suspicious/noExplicitAny: a subclass with its own constructor passes Foundry's (data, context) through to super
+  // oxlint-disable-next-line typescript/no-explicit-any -- a subclass with its own constructor passes Foundry's (data, context) through to super
   new (...args: any[]): TypedTypeDataModel<S>;
   defineSchema(): S;
   migrateData(

@@ -19,9 +19,9 @@ export interface QuenchContext {
   after(fn: () => unknown): void;
   beforeEach(fn: () => unknown): void;
   afterEach(fn: () => unknown): void;
-  // biome-ignore lint/suspicious/noExplicitAny: Quench bundles chai, whose assert surface is its own
+  // oxlint-disable-next-line typescript/no-explicit-any -- Quench bundles chai, whose assert surface is its own
   assert: any;
-  // biome-ignore lint/suspicious/noExplicitAny: chai's expect, likewise
+  // oxlint-disable-next-line typescript/no-explicit-any -- chai's expect, likewise
   expect: any;
 }
 
