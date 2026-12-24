@@ -52,7 +52,7 @@ import {
   toggleModeControl,
 } from './sheet-modes.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: Foundry's ActorSheetV2 shape lives in fvtt-types (deferred to @vttforge/types v1.0)
+// oxlint-disable-next-line typescript/no-explicit-any -- Foundry's ActorSheetV2 shape lives in fvtt-types (deferred to @vttforge/types v1.0)
 type AnyConstructor = new (...args: any[]) => any;
 
 /**
@@ -78,7 +78,7 @@ export interface DragDropConfig {
     readonly dragstart?: () => boolean;
     readonly drop?: () => boolean;
   };
-  // biome-ignore lint/suspicious/noExplicitAny: DragEvent payload is browser-native; consumers route to their own typed handlers
+  // oxlint-disable-next-line typescript/no-explicit-any -- DragEvent payload is browser-native; consumers route to their own typed handlers
   readonly callbacks?: Record<string, (...args: any[]) => unknown>;
 }
 
@@ -94,7 +94,7 @@ export interface DragDropConfig {
  * into it, and pinning ours would reject the merge.
  */
 export interface SheetBaseStatics {
-  // biome-ignore lint/suspicious/noExplicitAny: a subclass merges arbitrary ApplicationV2 options in; a narrower type would reject the merge
+  // oxlint-disable-next-line typescript/no-explicit-any -- a subclass merges arbitrary ApplicationV2 options in; a narrower type would reject the merge
   readonly DEFAULT_OPTIONS: Record<string, any>;
   readonly DRAG_DROP: ReadonlyArray<DragDropConfig>;
   /**
@@ -165,7 +165,7 @@ export interface SheetBaseMembers {
 }
 
 export interface SheetBaseCtor<TDocument = ActorLike> extends SheetBaseStatics {
-  // biome-ignore lint/suspicious/noExplicitAny: mirrors ApplicationV2's constructor arity, which subclasses pass straight through
+  // oxlint-disable-next-line typescript/no-explicit-any -- mirrors ApplicationV2's constructor arity, which subclasses pass straight through
   new (...args: any[]): SheetBaseMembers & DocumentSheetV2Members<TDocument>;
 }
 
@@ -364,7 +364,7 @@ export function BaseActorSheet<
     }
 
     static _onToggleMode(_event: Event, _target: HTMLElement): void {
-      // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+      // ApplicationV2 binds `this` to the sheet instance at call time
       void toggleMode(this as unknown as object);
     }
 
@@ -381,7 +381,7 @@ export function BaseActorSheet<
      * at call time even though the handler is declared `static`.
      */
     static _onTab(_event: Event, target: HTMLElement): void {
-      // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time; wrap the cast in a single line so biome's auto-fix can't rewrite downstream references to the class name
+      // ApplicationV2 binds `this` to the sheet instance at call time
       const sheet = this as unknown as { tabGroups: Record<string, string>; element?: HTMLElement };
       const group = target.dataset?.group;
       const tab = target.dataset?.tab;

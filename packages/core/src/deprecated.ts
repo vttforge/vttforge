@@ -6,13 +6,13 @@ import type { DocumentConfig, Game } from './foundry-globals.js';
  * holds and code written against the old name keeps working. They go away at
  * 1.0.
  */
-
 import { PackageConfig } from './package-config.js';
 
 /**
  * @deprecated Use {@link PackageConfig}. The same class, so `instanceof`
  * holds both ways and nothing has to change at once.
  */
+// oxlint-disable-next-line no-redeclare -- one name for the value and its type, on purpose
 export const SystemConfig = PackageConfig;
 
 /** @deprecated Use {@link PackageConfig}. */

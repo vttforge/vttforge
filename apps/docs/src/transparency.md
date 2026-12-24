@@ -66,7 +66,7 @@ the same gates:
 |---|---|
 | Typecheck | TypeScript strict across every package |
 | Tests | 664 of them |
-| Lint | Biome, plus a dependency-version check and a check that the scaffolding templates pin versions that exist |
+| Lint | `bun lint` and `bun fmt`, plus a dependency-version check and a check that the scaffolding templates pin versions that exist |
 | Dead code | Unused exports and dependencies fail the build |
 | Package quality | `publint` and `attw`, so the published shape is correct |
 | A real Foundry | Every push to `main` boots Foundry v14 in a container, installs the example system and module, joins a world, and drives them. Any console error naming VTTForge fails it |

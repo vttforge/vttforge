@@ -8,6 +8,8 @@ import { bootstrap, MODULE_ID } from './bootstrap.js';
 
 const PREFIX = `${MODULE_ID} |`;
 
+declare const Hooks: { once: (name: string, fn: () => void) => void };
+
 Hooks.once('ready', () => {
   const override = (globalThis as Record<string, unknown>).VTTFORGE_DEV_SERVER_URL ?? null;
   bootstrap({
@@ -18,10 +20,8 @@ Hooks.once('ready', () => {
     // The console is this module's only interface. A developer watching for
     // "reloaded …" has nowhere else to look, and a dev-only module has no
     // reason to route it through Foundry's notifications.
-    // biome-ignore lint/suspicious/noConsole: the console is the output here
+    // oxlint-disable-next-line no-console -- the console is the output here
     log: (message, ...rest) => console.info(PREFIX, message, ...rest),
     override: typeof override === 'string' ? override : null,
   });
 });
-
-declare const Hooks: { once: (name: string, fn: () => void) => void };

@@ -147,8 +147,9 @@ export function subTypeDocuments<T extends SubTypedDocument = SubTypedDocument>(
   return findDocuments(query.document, (entry) => entry.type === wanted) as T[];
 }
 
-export interface ConvertSubTypesOptions<T extends SubTypedDocument = SubTypedDocument>
-  extends SubTypeQuery {
+export interface ConvertSubTypesOptions<
+  T extends SubTypedDocument = SubTypedDocument,
+> extends SubTypeQuery {
   /**
    * The type to become. Default `'base'`, which every document class has and
    * no package owns, so it survives anything else being uninstalled too.
@@ -205,7 +206,7 @@ export async function convertSubTypes<T extends SubTypedDocument = SubTypedDocum
   let converted = 0;
 
   for (const document of documents) {
-    const system = options.system ? options.system(document) : { ...(document.system ?? {}) };
+    const system = options.system ? options.system(document) : { ...document.system };
     try {
       await document.update({
         ...(options.changes ? options.changes(document) : {}),

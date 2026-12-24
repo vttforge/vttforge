@@ -190,7 +190,7 @@ export class CharacterSheet extends BaseActorSheet() {
   static async _onRollAbility(_event, target) {
     const key = target?.dataset?.ability;
     if (!key) return;
-    // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 action handlers are declared static but invoked with `this` bound to the sheet instance
+    // ApplicationV2 action handlers are declared static but invoked with `this` bound to the sheet instance
     const actor = this.actor;
     const mod = actor.system.abilities?.[key]?.mod ?? 0;
     const roll = new foundry.dice.Roll(`1d20 + ${mod}`, actor.getRollData());
@@ -215,7 +215,7 @@ export class CharacterSheet extends BaseActorSheet() {
    */
   static async _onCreateGear(_event, _target) {
     const cls = CONFIG.Item.documentClass;
-    // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+    // ApplicationV2 binds `this` to the sheet instance at call time
     const parent = this.actor;
     // One dialog from a list of fields; null when the player closes it.
     const answer = await promptFields(
@@ -271,7 +271,7 @@ export class CharacterSheet extends BaseActorSheet() {
     const row = target?.closest('[data-item-id]');
     const id = row?.dataset?.itemId;
     if (!id) return;
-    // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+    // ApplicationV2 binds `this` to the sheet instance at call time
     const item = this.actor.items.get(id);
     await item?.delete();
   }

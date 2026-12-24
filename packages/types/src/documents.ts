@@ -106,16 +106,16 @@ export interface EmbeddedDocumentOwner {
 }
 
 /** An Active Effect, as a drop hands one over. */
-export interface ActiveEffectLike<System = Record<string, unknown>>
-  extends DocumentMembers<System> {
+export interface ActiveEffectLike<
+  System = Record<string, unknown>,
+> extends DocumentMembers<System> {
   readonly disabled: boolean;
   readonly transfer: boolean;
 }
 
 /** An Item, as a drop hands one over. */
 export interface ItemLike<System = Record<string, unknown>>
-  extends DocumentMembers<System>,
-    EmbeddedDocumentOwner {
+  extends DocumentMembers<System>, EmbeddedDocumentOwner {
   /** The Actor this Item belongs to, or `null` for a world Item. */
   readonly actor: ActorLike | null;
   readonly effects: EmbeddedCollection<ActiveEffectLike>;
@@ -132,8 +132,8 @@ export interface ItemLike<System = Record<string, unknown>>
 export interface ActorLike<
   System = Record<string, unknown>,
   Item extends ItemLike<unknown> = ItemLike,
-> extends DocumentMembers<System>,
-    EmbeddedDocumentOwner {
+>
+  extends DocumentMembers<System>, EmbeddedDocumentOwner {
   readonly items: EmbeddedCollection<Item>;
   readonly effects: EmbeddedCollection<ActiveEffectLike>;
   /** Roll data for `@`-references in a formula. */

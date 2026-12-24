@@ -32,10 +32,7 @@ export {
   type SheetBaseStatics,
   VTTFORGE_SHEET_CLASS,
 } from './base-actor-sheet.js';
-export {
-  BaseApplication,
-  type BaseApplicationMembers,
-} from './base-application.js';
+export { BaseApplication, type BaseApplicationMembers } from './base-application.js';
 export {
   BaseDocumentSheet,
   type BaseDocumentSheetMembers,
@@ -139,11 +136,7 @@ export {
   type SuccessCount,
   stepDie,
 } from './dice.js';
-export {
-  ERROR_MANIFEST_VERSION,
-  type ErrorManifest,
-  getErrorManifest,
-} from './errors/manifest.js';
+export { ERROR_MANIFEST_VERSION, type ErrorManifest, getErrorManifest } from './errors/manifest.js';
 export {
   docsUrlFor,
   getErrorEntry,
@@ -256,12 +249,7 @@ export type {
   WorldCollection,
   WorldHandle,
 } from './foundry-globals.js';
-export {
-  INJECTION_ATTRIBUTE,
-  type InjectOptions,
-  type InjectPosition,
-  inject,
-} from './inject.js';
+export { INJECTION_ATTRIBUTE, type InjectOptions, type InjectPosition, inject } from './inject.js';
 export {
   KEYWORD_ATTRIBUTE,
   KEYWORD_CLASS,
@@ -302,15 +290,8 @@ export {
   type TextareaPromptField,
   type TextPromptField,
 } from './prompt-fields.js';
-export {
-  type EnricherRegistration,
-  registerEnrichers,
-} from './register-enrichers.js';
-export {
-  type ModuleRegistration,
-  moduleSubType,
-  registerModule,
-} from './register-module.js';
+export { type EnricherRegistration, registerEnrichers } from './register-enrichers.js';
+export { type ModuleRegistration, moduleSubType, registerModule } from './register-module.js';
 export {
   registerSheets,
   type SheetDocumentKind,

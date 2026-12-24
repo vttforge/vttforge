@@ -62,7 +62,7 @@ export class NoteSheet extends BaseItemSheet() {
    *   them with `this` bound to the sheet instance.
    */
   static async _onTogglePinned() {
-    // biome-ignore lint/complexity/noThisInStatic: ApplicationV2 binds `this` to the sheet instance at call time
+    // ApplicationV2 binds `this` to the sheet instance at call time
     const { item } = this;
     await item.update({ 'system.pinned': !item.system.pinned });
   }

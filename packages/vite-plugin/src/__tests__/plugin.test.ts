@@ -24,7 +24,7 @@ function createFixtureWorkspace(): string {
   return root;
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: test helpers call Vite plugin hooks with mocked contexts
+// oxlint-disable-next-line typescript/no-explicit-any -- test helpers call Vite plugin hooks with mocked contexts
 type AnyFn = (...args: any[]) => any;
 
 /**

@@ -39,7 +39,7 @@ function hooks(): HooksApi {
  * decorated class may be abstract, while a `documentClass` you construct
  * cannot be.
  */
-// biome-ignore lint/suspicious/noExplicitAny: a decorator receives whatever class it is applied to
+// oxlint-disable-next-line typescript/no-explicit-any -- a decorator receives whatever class it is applied to
 type DecoratorTarget = abstract new (...args: any[]) => any;
 
 /** Run something in `init`, which is the only place CONFIG may be touched. */

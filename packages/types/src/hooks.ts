@@ -228,7 +228,10 @@ export type CanvasGroupName =
 
 /** An effect source that builds shaders: lights, darkness and vision. */
 export type RenderedEffectSourceName =
-  'GlobalLightSource' | 'PointDarknessSource' | 'PointLightSource' | 'PointVisionSource';
+  | 'GlobalLightSource'
+  | 'PointDarknessSource'
+  | 'PointLightSource'
+  | 'PointVisionSource';
 
 /** The hooks a canvas layer fires, one name per layer. */
 export type CanvasLayerHooks = {
@@ -485,11 +488,7 @@ export interface StaticHooks {
 
 /** Every hook name Foundry ships, with the arguments it passes. */
 export interface HookMap
-  extends StaticHooks,
-    DocumentLifecycleHooks,
-    ContextMenuHooks,
-    PlaceableHooks,
-    CanvasLayerHooks {}
+  extends StaticHooks, DocumentLifecycleHooks, ContextMenuHooks, PlaceableHooks, CanvasLayerHooks {}
 
 export type HookName = keyof HookMap;
 

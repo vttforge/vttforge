@@ -41,10 +41,9 @@ export interface InitOptions {
   cwd?: string;
 }
 
-export interface ResolvedInitOptions
-  extends Required<
-    Omit<InitOptions, 'cwd' | 'id' | 'title' | 'description' | 'author' | 'license' | 'yes'>
-  > {
+export interface ResolvedInitOptions extends Required<
+  Omit<InitOptions, 'cwd' | 'id' | 'title' | 'description' | 'author' | 'license' | 'yes'>
+> {
   cwd: string;
   dest: string;
   id: string;

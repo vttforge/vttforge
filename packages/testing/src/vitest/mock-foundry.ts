@@ -20,7 +20,7 @@ export interface MockDocument {
   id: string;
   name: string;
   type: string;
-  // biome-ignore lint/suspicious/noExplicitAny: a document's system data is whatever its schema says
+  // oxlint-disable-next-line typescript/no-explicit-any -- a document's system data is whatever its schema says
   system: Record<string, any>;
   flags: Record<string, Record<string, unknown>>;
   getFlag(scope: string, key: string): unknown;
@@ -37,7 +37,7 @@ export interface MockDocumentOptions {
   _id?: string;
   name?: string;
   type?: string;
-  // biome-ignore lint/suspicious/noExplicitAny: mirrors MockDocument.system
+  // oxlint-disable-next-line typescript/no-explicit-any -- mirrors MockDocument.system
   system?: Record<string, any>;
   flags?: Record<string, Record<string, unknown>>;
 }
@@ -164,7 +164,7 @@ export function createMockConfig(overrides: Partial<FoundryConfig> = {}): Foundr
   };
 
   const doc = (kind: string): DocumentConfig => ({
-    // biome-ignore lint/complexity/noStaticOnlyClass: documentClass has to be a constructor, and the document writes live on the class
+    // oxlint-disable-next-line typescript/no-extraneous-class -- documentClass has to be a constructor, and the document writes live on the class
     documentClass: class MockDocumentClass {
       static async create(
         data: Record<string, unknown>,

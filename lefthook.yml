@@ -3,9 +3,12 @@ pre-commit:
   commands:
     absolute-paths:
       run: node scripts/check-no-absolute-paths.mjs
-    biome:
-      glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,yml,yaml}'
-      run: bun x biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true --colors=off {staged_files}
+    lint:
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs}'
+      run: bun lint --no-script --no-error-on-unmatched-pattern --staged
+    format:
+      glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css}'
+      run: bun fmt --no-script --check --no-error-on-unmatched-pattern {staged_files}
 
 pre-push:
   commands:

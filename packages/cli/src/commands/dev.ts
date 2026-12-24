@@ -272,6 +272,7 @@ export async function runDev(options: DevOptions = {}): Promise<void> {
       }
       await bridge?.close();
       if (!watcher.killed) watcher.kill('SIGINT');
+      // oxlint-disable-next-line no-use-before-define -- only runs on a signal, after the handlers are installed
       uninstall();
       resolveDev();
     };
@@ -280,7 +281,6 @@ export async function runDev(options: DevOptions = {}): Promise<void> {
     // the user can re-run vttforge dev to re-establish.
     watcher.on('exit', (code) => {
       if (code !== 0 && code !== null) {
-        // eslint-disable-next-line no-console
         console.error(`\nvite watcher exited with code ${code}.`);
       }
     });

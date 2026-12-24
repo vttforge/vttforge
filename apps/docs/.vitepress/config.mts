@@ -1,6 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { transformerTwoslash } from '@shikijs/vitepress-twoslash';
 import { defineVersionedConfig } from '@viteplus/versions';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 /**
  * The error pages are generated. `packages/core/scripts/codegen-errors.mjs`

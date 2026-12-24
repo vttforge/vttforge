@@ -37,7 +37,7 @@ Closes #
 - [ ] Tests added or updated for behaviour changes
 - [ ] `bun run typecheck` passes
 - [ ] `bun run test` passes
-- [ ] `bun run lint` passes (Biome + syncpack)
+- [ ] `bun run lint` passes (lint, format, syncpack)
 - [ ] If a public API changed: CHANGELOG entry phrased for end users
 - [ ] If a new error path was added: a `VTTF-NNNN` registry entry was added in `packages/core/src/errors/registry.ts` and the docs page generates correctly
 

@@ -64,6 +64,8 @@ jobs:
 `;
 
 describe('VTTF-AUDIT-020', () => {
+  let cwd: string;
+
   it('still flags a workflow that zips the checkout after a plain vite build', async () => {
     await writeFile(
       join(cwd, 'vite.config.mjs'),
@@ -89,8 +91,6 @@ describe('VTTF-AUDIT-020', () => {
     const findings = await runReleaseRules(cwd);
     expect(findings.map((f) => f.ruleId)).toContain('VTTF-AUDIT-020');
   });
-
-  let cwd: string;
 
   beforeEach(async () => {
     cwd = mkdtempSync(join(tmpdir(), 'vttforge-release-rule-'));

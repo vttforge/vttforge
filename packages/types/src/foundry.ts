@@ -90,7 +90,7 @@ export interface DocumentSheetV2Members<TDocument = DocumentMembers> extends App
  * data models a `render` and a `close` they do not have.
  */
 export type VttforgeClass<Added, Statics = unknown, Foundry = unknown> = Statics & {
-  // biome-ignore lint/suspicious/noExplicitAny: forwards Foundry's own constructor arity
+  // oxlint-disable-next-line typescript/no-explicit-any -- forwards Foundry's own constructor arity
   new (...args: any[]): Added & Foundry;
 };
 

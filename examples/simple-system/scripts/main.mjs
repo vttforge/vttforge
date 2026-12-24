@@ -103,7 +103,7 @@ try {
       try {
         const ran = await migrations.run();
         if (ran.length > 0) {
-          // biome-ignore lint/suspicious/noConsole: console.info is the only Foundry-portable info logger; createMigrationRunner's logger also notifies the UI
+          // oxlint-disable-next-line no-console -- console.info is the only Foundry-portable info logger; createMigrationRunner's logger also notifies the UI
           console.info(`[${SYSTEM_ID}] applied migrations:`, ran.join(', '));
         }
       } catch (err) {

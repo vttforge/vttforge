@@ -23,7 +23,7 @@ import type {
   VttforgeClass,
 } from './foundry-base.js';
 
-// biome-ignore lint/suspicious/noExplicitAny: Foundry's ApplicationV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
+// oxlint-disable-next-line typescript/no-explicit-any -- Foundry's ApplicationV2 class is resolved at runtime; the members the SDK stands on are in @vttforge/types
 type AnyConstructor = new (...args: any[]) => any;
 
 interface FoundryApplicationsApi {
@@ -100,7 +100,7 @@ export function BaseHandlebarsApplication(): VttforgeClass<
   const { Base, mixin } = resolveBases();
 
   class VttforgeBaseHandlebarsApplication extends mixin(Base) {
-    // biome-ignore lint/suspicious/noExplicitAny: forwards Foundry's own constructor arity
+    // oxlint-disable-next-line typescript/no-explicit-any -- forwards Foundry's own constructor arity
     constructor(...args: any[]) {
       super(...args);
       const parts = (this.constructor as { PARTS?: Record<string, unknown> }).PARTS;
