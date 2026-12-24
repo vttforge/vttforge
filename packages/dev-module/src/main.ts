@@ -8,6 +8,8 @@ import { bootstrap, MODULE_ID } from './bootstrap.js';
 
 const PREFIX = `${MODULE_ID} |`;
 
+declare const Hooks: { once: (name: string, fn: () => void) => void };
+
 Hooks.once('ready', () => {
   const override = (globalThis as Record<string, unknown>).VTTFORGE_DEV_SERVER_URL ?? null;
   bootstrap({
@@ -23,5 +25,3 @@ Hooks.once('ready', () => {
     override: typeof override === 'string' ? override : null,
   });
 });
-
-declare const Hooks: { once: (name: string, fn: () => void) => void };

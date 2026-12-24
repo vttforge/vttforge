@@ -12,6 +12,7 @@ import { PackageConfig } from './package-config.js';
  * @deprecated Use {@link PackageConfig}. The same class, so `instanceof`
  * holds both ways and nothing has to change at once.
  */
+// oxlint-disable-next-line no-redeclare -- one name for the value and its type, on purpose
 export const SystemConfig = PackageConfig;
 
 /** @deprecated Use {@link PackageConfig}. */

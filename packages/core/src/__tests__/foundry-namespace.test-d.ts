@@ -75,6 +75,7 @@ describe('the paths real consumers reach for', () => {
   it('carries the utilities, plus the two file helpers that live beside them', () => {
     expectTypeOf(foundry.utils.isNewerVersion).returns.toEqualTypeOf<boolean>();
     expectTypeOf(foundry.utils.randomID).returns.toEqualTypeOf<string>();
+    // oxlint-disable-next-line typescript/no-invalid-void-type -- the assertion is that the function returns void
     expectTypeOf(foundry.utils.saveDataToFile).returns.toEqualTypeOf<void>();
     expectTypeOf(foundry.utils.readTextFromFile).returns.toEqualTypeOf<Promise<string>>();
   });

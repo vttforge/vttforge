@@ -272,6 +272,7 @@ export async function runDev(options: DevOptions = {}): Promise<void> {
       }
       await bridge?.close();
       if (!watcher.killed) watcher.kill('SIGINT');
+      // oxlint-disable-next-line no-use-before-define -- only runs on a signal, after the handlers are installed
       uninstall();
       resolveDev();
     };
