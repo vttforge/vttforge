@@ -5,10 +5,10 @@ pre-commit:
       run: node scripts/check-no-absolute-paths.mjs
     lint:
       glob: '*.{js,jsx,ts,tsx,mjs,cjs}'
-      run: bun lint --no-script --staged
+      run: bun lint --no-script --no-error-on-unmatched-pattern --staged
     format:
       glob: '*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css}'
-      run: bun fmt --no-script --check {staged_files}
+      run: bun fmt --no-script --check --no-error-on-unmatched-pattern {staged_files}
 
 pre-push:
   commands:
