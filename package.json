@@ -14,18 +14,19 @@
     "test": "turbo run test",
     "publint": "turbo run publint",
     "attw": "turbo run attw",
-    "lint": "biome ci . --colors=off && syncpack lint && bun scripts/check-template-pins.mjs && node scripts/check-no-absolute-paths.mjs",
-    "format": "biome check --write . --colors=off",
+    "lint": "bun lint --no-script && bun fmt --check && syncpack lint && bun scripts/check-template-pins.mjs && node scripts/check-no-absolute-paths.mjs",
+    "format": "{ bun lint --no-script --fix; s=$?; bun fmt && exit $s; }",
     "knip": "knip",
     "changeset": "changeset",
     "changeset:version": "changeset version && bun install --lockfile-only"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
     "@changesets/cli": "catalog:",
     "@changesets/get-release-plan": "catalog:",
     "knip": "catalog:",
     "lefthook": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
     "syncpack": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:"
@@ -62,7 +63,9 @@
       "@babel/plugin-proposal-decorators": "^8.1.7",
       "@babel/core": "^8.1.9",
       "@babel/parser": "^8.1.9",
-      "@babel/types": "^8.1.8"
+      "@babel/types": "^8.1.8",
+      "oxfmt": "0.83.0",
+      "oxlint": "1.98.0"
     }
   },
   "overrides": {
