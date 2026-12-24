@@ -104,8 +104,7 @@ export interface CombatHistoryData {
 
 /** An encounter. */
 export interface CombatLike<System = Record<string, unknown>>
-  extends DocumentMembers<System>,
-    EmbeddedDocumentOwner {
+  extends DocumentMembers<System>, EmbeddedDocumentOwner {
   readonly round: number;
   readonly turn: number | null;
   readonly active: boolean;
@@ -151,8 +150,9 @@ export interface CombatLike<System = Record<string, unknown>>
 }
 
 /** A token's position and size on a scene. */
-export interface TokenDocumentLike<System = Record<string, unknown>>
-  extends DocumentMembers<System> {
+export interface TokenDocumentLike<
+  System = Record<string, unknown>,
+> extends DocumentMembers<System> {
   readonly x: number;
   readonly y: number;
   readonly elevation: number;
@@ -230,8 +230,7 @@ export interface LevelLike extends DocumentMembers {
 
 /** A scene. */
 export interface SceneLike<System = Record<string, unknown>>
-  extends DocumentMembers<System>,
-    EmbeddedDocumentOwner {
+  extends DocumentMembers<System>, EmbeddedDocumentOwner {
   readonly active: boolean;
   readonly navigation: boolean;
   readonly navName: string;

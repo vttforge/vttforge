@@ -47,38 +47,44 @@ export interface FieldInstance {
   readonly options: unknown;
 }
 
-export interface NumberFieldInstance<O extends NumberFieldOptions = NumberFieldOptions>
-  extends FieldInstance {
+export interface NumberFieldInstance<
+  O extends NumberFieldOptions = NumberFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'number';
   readonly options: O;
 }
 
-export interface StringFieldInstance<O extends StringFieldOptions = StringFieldOptions>
-  extends FieldInstance {
+export interface StringFieldInstance<
+  O extends StringFieldOptions = StringFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'string';
   readonly options: O;
 }
 
-export interface BooleanFieldInstance<O extends BooleanFieldOptions = BooleanFieldOptions>
-  extends FieldInstance {
+export interface BooleanFieldInstance<
+  O extends BooleanFieldOptions = BooleanFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'boolean';
   readonly options: O;
 }
 
-export interface HTMLFieldInstance<O extends HTMLFieldOptions = HTMLFieldOptions>
-  extends FieldInstance {
+export interface HTMLFieldInstance<
+  O extends HTMLFieldOptions = HTMLFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'html';
   readonly options: O;
 }
 
-export interface ColorFieldInstance<O extends ColorFieldOptions = ColorFieldOptions>
-  extends FieldInstance {
+export interface ColorFieldInstance<
+  O extends ColorFieldOptions = ColorFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'color';
   readonly options: O;
 }
 
-export interface FilePathFieldInstance<O extends FilePathFieldOptions = FilePathFieldOptions>
-  extends FieldInstance {
+export interface FilePathFieldInstance<
+  O extends FilePathFieldOptions = FilePathFieldOptions,
+> extends FieldInstance {
   readonly [BRAND]: 'filePath';
   readonly options: O;
 }

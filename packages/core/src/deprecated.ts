@@ -6,7 +6,6 @@ import type { DocumentConfig, Game } from './foundry-globals.js';
  * holds and code written against the old name keeps working. They go away at
  * 1.0.
  */
-
 import { PackageConfig } from './package-config.js';
 
 /**

@@ -110,7 +110,8 @@ export type SocketRequestRun = (payload: never, context: SocketContext) => unkno
  * check `context.user`.
  */
 export type SocketRequestHandler<S extends Schema = Schema> =
-  SocketRequestRun | SocketHandlerObject<S, unknown>;
+  | SocketRequestRun
+  | SocketHandlerObject<S, unknown>;
 
 export interface SocketRegistration<
   M extends Record<string, Schema> = Record<string, Schema>,

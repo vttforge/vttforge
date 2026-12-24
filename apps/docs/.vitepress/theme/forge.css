@@ -11,7 +11,7 @@
  * script in the site head mirrors one onto the other before first paint, so
  * every mapping below can be written once and still follow the toggle.
  */
-@import '@vttforge/styles/tokens.css';
+@import "@vttforge/styles/tokens.css";
 
 :root,
 :root.dark {
