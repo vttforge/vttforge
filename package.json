@@ -64,8 +64,8 @@
       "@babel/core": "^8.1.9",
       "@babel/parser": "^8.1.9",
       "@babel/types": "^8.1.8",
-      "oxfmt": "0.83.0",
-      "oxlint": "1.98.0"
+      "oxfmt": "0.84.0",
+      "oxlint": "1.99.0"
     }
   },
   "overrides": {
